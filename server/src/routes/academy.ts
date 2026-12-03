@@ -4,9 +4,10 @@ import { prisma } from '../utils/prisma.js';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
 import {
   AcademyError, ELIGIBILITY_ERROR, addPeriod, auditAcademy, chargeWallet, countSeats, getAcademySettings, getActiveMemberships,
-  getClassroomRole, handle, hasIngenioAccess, isGraduate, meetsEligibility, normalizeCode, notifyAdmins, notifyApprovers, planCoversClassroom,
+  canManageAccess, getClassroomRole, handle, hasIngenioAccess, listAccessRequests, resolveAccessRequest, isGraduate, meetsEligibility, normalizeCode, notifyAdmins, notifyApprovers, planCoversClassroom,
   promoteWaitlist, text, userCard,
 } from '../services/academyService.js';
+import { emitToManagers } from '../services/realtimeHub.js';
 
 // Academia: lado del alumno. Cualquier cuenta OSCORP con sesión.
 const router = Router();
@@ -280,6 +281,23 @@ const byCode = async (raw: string) => {
   return classroom;
 };
 
+/** Pedidos para entrar al aula: los ve y resuelve quien puede admitir (admin o capacitador con permiso), también desde la clase en vivo. */
+router.get('/classrooms/:id/requests', handle(async (req: AuthRequest, res) => {
+  const id = String(req.params.id);
+  if (!(await canManageAccess(req.user!, id))) throw new AcademyError(404, 'Aula no encontrada');
+  res.json(await listAccessRequests(id));
+}));
+
+router.post('/classrooms/:id/requests/:enrollmentId', handle(async (req: AuthRequest, res) => {
+  const id = String(req.params.id);
+  if (!(await canManageAccess(req.user!, id))) throw new AcademyError(404, 'Aula no encontrada');
+  const e = await prisma.classroomEnrollment.findUnique({ where: { id: String(req.params.enrollmentId) }, select: { id: true, classroomId: true } });
+  if (!e || e.classroomId !== id) throw new AcademyError(404, 'Solicitud no encontrada');
+  const action = req.body?.action === 'admit' ? 'admit' : req.body?.action === 'reject' ? 'reject' : null;
+  if (!action) throw new AcademyError(400, 'Acción inválida');
+  res.json(await resolveAccessRequest(e.id, action, req.user!.userId, !!req.body?.ignoreCapacity));
+}));
+
 /** Vista previa del aula para quien llega con el enlace: datos, docentes, horario y próximas clases. */
 router.get('/code/:code', handle(async (req: AuthRequest, res) => {
   const c = await byCode(String(req.params.code));
@@ -310,13 +328,17 @@ router.post('/code/:code/request', handle(async (req: AuthRequest, res) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
   const who = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'Alguien';
   if (c.requireApproval) {
-    await prisma.classroomEnrollment.upsert({
+    const enrollment = await prisma.classroomEnrollment.upsert({
       where: { classroomId_userId: { classroomId: c.id, userId } },
       update: { status: 'requested', source: 'invite', joinedAt: new Date() },
       create: { classroomId: c.id, userId, status: 'requested', source: 'invite' },
     });
     auditAcademy(userId, 'access.request', 'classroom', c.id, {});
-    notifyApprovers(c.id, 'Pedido para entrar al aula', `${who} pidió entrar a "${c.name}". Admitilo desde el aula.`).catch(() => {});
+    // Como la sala de espera de Meet: quien está dando la clase (o mirando el aula) lo ve al instante
+    emitToManagers(c.id, 'access:request', { classroomId: c.id, enrollmentId: enrollment.id, name: who });
+    const live = await prisma.classSession.findFirst({ where: { classroomId: c.id, status: 'live' }, select: { id: true } });
+    notifyApprovers(c.id, live ? `${who} quiere entrar a la clase en vivo` : 'Pedido para entrar al aula',
+      live ? `Está esperando en "${c.name}". Admitilo desde la clase (Participantes) o desde el aula.` : `${who} pidió entrar a "${c.name}". Admitilo desde el aula.`).catch(() => {});
     return res.status(201).json({ status: 'requested', classroomId: c.id });
   }
   const seats = await countSeats(c.id);

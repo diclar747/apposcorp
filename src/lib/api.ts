@@ -711,6 +711,12 @@ export const academyApi = {
     reports: () => fetchWithAuth('/academy/chat/reports'),
     resolveReport: (id: string, action: 'hide' | 'dismiss') => fetchWithAuth(`/academy/chat/reports/${id}`, json('PATCH', { action })),
   },
+  // Pedidos para entrar con el enlace (admin o capacitador con permiso; también desde la clase en vivo)
+  requests: {
+    list: (classroomId: string) => fetchWithAuth(`/academy/classrooms/${classroomId}/requests`),
+    resolve: (classroomId: string, enrollmentId: string, data: { action: 'admit' | 'reject'; ignoreCapacity?: boolean }) =>
+      fetchWithAuth(`/academy/classrooms/${classroomId}/requests/${enrollmentId}`, json('POST', data)),
+  },
   live: {
     status: () => fetchWithAuth('/academy/live/status'),
     join: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/join`, json('POST', {})),

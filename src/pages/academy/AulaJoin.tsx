@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CalendarClock, Users, Radio, Clock, Loader2, CheckCircle2, Hourglass, KeyRound, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -30,11 +31,42 @@ export default function AulaJoin() {
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
 
+  const prevStatus = useRef<string | null>(null);
+
   const load = useCallback(() => {
-    setError('');
-    academyApi.student.byCode(code).then(setC).catch((e) => { setC(null); setError(e instanceof Error ? e.message : 'No se pudo abrir el aula'); });
-  }, [code]);
+    academyApi.student.byCode(code).then((data: Preview) => {
+      const wasWaiting = prevStatus.current === 'requested';
+      prevStatus.current = data.myRole ? 'member' : data.myStatus;
+      setError('');
+      setC(data);
+      if (wasWaiting && data.myRole) {
+        // Como en Meet: al admitirlo, si la clase está en vivo entra directo
+        const liveNow = data.sessions.find((s) => s.status === 'live');
+        toast.success(liveNow ? '¡Te admitieron! Entrando a la clase en vivo…' : '¡Te admitieron! Ya estás en el aula.');
+        if (liveNow) navigate(`/vivo/${liveNow.id}`);
+      } else if (wasWaiting && data.myStatus === 'removed') {
+        toast.error('No se aprobó tu ingreso a esta aula.');
+      }
+    }).catch((e) => { setC(null); setError(e instanceof Error ? e.message : 'No se pudo abrir el aula'); });
+  }, [code, navigate]);
   useEffect(() => { load(); }, [load]);
+
+  // Mientras espera que lo admitan: se entera al instante (tiempo real) y, de respaldo, consulta cada 6 s
+  const waitingApproval = !!c && !c.myRole && c.myStatus === 'requested';
+  const classroomId = c?.id;
+  useEffect(() => {
+    if (!waitingApproval || !classroomId) return;
+    let socket: Socket | null = null;
+    let disposed = false;
+    const onUpdate = (p: { classroomId?: string }) => { if (p?.classroomId === classroomId) load(); };
+    import('@/lib/realtime').then(({ getRealtime }) => {
+      if (disposed) return;
+      socket = getRealtime();
+      socket?.on('access:update', onUpdate);
+    }).catch(() => {});
+    const timer = setInterval(load, 6000);
+    return () => { disposed = true; clearInterval(timer); socket?.off('access:update', onUpdate); };
+  }, [waitingApproval, classroomId, load]);
 
   const request = async () => {
     setBusy(true);
@@ -101,8 +133,14 @@ export default function AulaJoin() {
                     </div>
                   ) : c.myStatus === 'requested' ? (
                     <div className="flex items-start gap-3 rounded-2xl bg-amber-400/15 p-4 text-amber-100">
-                      <Hourglass className="mt-0.5 h-5 w-5 shrink-0" />
-                      <p className="text-sm"><b>Pedido enviado.</b> El docente o el administrador te tiene que admitir. Te llega un aviso apenas te aprueben.</p>
+                      <Hourglass className="mt-0.5 h-5 w-5 shrink-0 animate-pulse" />
+                      <div className="space-y-1 text-sm">
+                        <p><b>Pedido enviado. Esperando que te admitan…</b></p>
+                        <p>{live
+                          ? 'Hay una clase en vivo: el docente ya ve tu pedido en la pantalla de la clase. Quedate en esta página y apenas te admita entrás directo.'
+                          : 'El docente o el administrador ya ve tu pedido. Quedate en esta página (se actualiza sola) o volvé después: te llega un aviso cuando te aprueben.'}</p>
+                      </div>
+                      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin opacity-70" />
                     </div>
                   ) : c.myStatus === 'waitlist' ? (
                     <p className="rounded-2xl bg-white/10 p-4 text-sm">Estás en la <b>lista de espera</b>. Te avisamos cuando se libere un lugar.</p>

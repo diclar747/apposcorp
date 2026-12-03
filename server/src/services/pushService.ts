@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import { prisma } from '../utils/prisma.js';
+import { emitToUser } from './realtimeHub.js';
 
 const OSCORP_ICON = 'https://www.oscorp.com.py/assets/images/logos/logo2.png';
 
@@ -38,6 +39,8 @@ export async function sendPushToUser(userId: string, payload: PushPayload) {
         imageUrl: payload.image || payload.icon,
       }
     });
+    // Campanita al instante si está con la app abierta (sin esperar el sondeo de 30 s)
+    emitToUser(userId, 'notification:new', { title: payload.title, body: payload.body, url: payload.url });
   } catch (error) {
     console.error('[DB NOTIFICATION ERROR] Error creating notification:', error);
   }

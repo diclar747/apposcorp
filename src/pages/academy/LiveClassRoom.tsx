@@ -4,19 +4,20 @@ import {
   Room, RoomEvent, Track, ConnectionState, type Participant, type RemoteParticipant, type TrackPublication,
 } from 'livekit-client';
 import {
-  Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Hand, MessageSquare, Users, PhoneOff, Radio, Loader2, Send, X, VolumeX, UserMinus, Power,
+  Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Hand, MessageSquare, Users, PhoneOff, Radio, Loader2, Send, X, VolumeX, UserMinus, Power, UserCheck, UserX, DoorOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { academyApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
+import { useAccessRequests, type AccessRequestRow } from '@/hooks/useAccessRequests';
 
 // Sala de clase en vivo de OSCORP: video por el servidor propio (LiveKit autoalojado), interfaz 100 % nuestra.
 // El chat de la videollamada viaja por el canal de datos de la sala y no se guarda (el chat del aula es otro).
 
 interface JoinInfo {
-  token: string; url: string; isHost: boolean; maxLive: number;
+  token: string; url: string; isHost: boolean; maxLive: number; canAdmit?: boolean;
   session: { id: string; title: string; startsAt: string; endsAt: string; classroomId: string; classroomName: string };
 }
 interface ChatMsg { id: string; from: string; name: string; text: string; at: number }
@@ -48,6 +49,24 @@ export default function LiveClassRoom() {
   panelRef.current = panel;
 
   const rerender = useCallback(() => setTick((t) => t + 1), []);
+
+  // Sala de espera (como Meet): quien puede admitir ve al instante a quien pidió entrar con el enlace
+  const lobby = useAccessRequests(info?.canAdmit ? info.session.classroomId : null, (name) => {
+    toast(`${name || 'Alguien'} quiere entrar a la clase`, { icon: '🚪' });
+  });
+  const waiting = lobby.data?.requests ?? [];
+  const [admitting, setAdmitting] = useState<string | null>(null);
+  const actOnRequest = async (r: AccessRequestRow, action: 'admit' | 'reject', ignoreCapacity = false) => {
+    setAdmitting(r.id);
+    try {
+      await lobby.resolve(r.id, action, ignoreCapacity);
+      toast.success(action === 'admit' ? `${r.user.firstName} admitido: ya puede entrar` : `Pedido de ${r.user.firstName} rechazado`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo resolver el pedido');
+    } finally {
+      setAdmitting(null);
+    }
+  };
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
@@ -191,6 +210,13 @@ export default function LiveClassRoom() {
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-black/40">
             {stageParticipant && <Tile participant={stageParticipant} source={stageSource} large hand={!!hands[stageParticipant.identity]} speaking={!!room.activeSpeakers.find((s) => s.identity === stageParticipant.identity)} />}
             {screen && <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-black text-amber-950">{screen.p.name} comparte pantalla</span>}
+            {waiting.length > 0 && panel !== 'people' && (
+              <div className="absolute right-3 top-3 z-20 w-[min(22rem,calc(100%-1.5rem))] rounded-2xl bg-[#0b1b3a]/95 p-3 shadow-2xl ring-2 ring-amber-400 backdrop-blur">
+                <p className="mb-2 flex items-center gap-2 text-sm font-black"><DoorOpen className="h-4 w-4 text-amber-400" />{waiting.length === 1 ? 'Alguien quiere entrar' : `${waiting.length} personas quieren entrar`}</p>
+                <WaitingList rows={waiting.slice(0, 3)} full={!!lobby.data?.full} busy={admitting} onAct={actOnRequest} />
+                {waiting.length > 3 && <button onClick={() => setPanel('people')} className="mt-2 w-full text-center text-xs font-bold text-amber-300">Ver los {waiting.length}</button>}
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 gap-2 overflow-x-auto pb-1">
             {participants.filter((p) => screen || p !== stageParticipant).map((p) => (
@@ -217,6 +243,12 @@ export default function LiveClassRoom() {
               setMessages((m) => [...m.slice(-199), { id: `me-${at}`, from: me!.identity, name: 'Vos', text, at }]);
             }} /> : (
               <ul className="flex-1 space-y-1 overflow-y-auto p-3">
+                {waiting.length > 0 && (
+                  <li className="mb-2 rounded-2xl bg-amber-400/10 p-2 ring-1 ring-amber-400/40">
+                    <p className="mb-1.5 flex items-center gap-1.5 px-1 text-xs font-black uppercase tracking-wider text-amber-300"><DoorOpen className="h-3.5 w-3.5" />Esperando para entrar ({waiting.length})</p>
+                    <WaitingList rows={waiting} full={!!lobby.data?.full} busy={admitting} onAct={actOnRequest} />
+                  </li>
+                )}
                 {[...handsUp, ...participants.filter((p) => !hands[p.identity])].map((p) => (
                   <li key={p.identity} className="flex items-center gap-2 rounded-xl px-2 py-2 hover:bg-white/5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-black">{initials(p.name || '')}</span>
@@ -248,12 +280,36 @@ export default function LiveClassRoom() {
         {info.isHost && <Ctrl on={!me!.isScreenShareEnabled} onClick={toggleShare} label="Compartir pantalla" icon={me!.isScreenShareEnabled ? MonitorOff : MonitorUp} accent={me!.isScreenShareEnabled} />}
         {!info.isHost && <Ctrl on onClick={toggleHand} label={myHand ? 'Bajar la mano' : 'Levantar la mano'} icon={Hand} accent={myHand} />}
         <Ctrl on onClick={() => { setPanel(panel === 'chat' ? null : 'chat'); setUnread(0); }} label="Chat" icon={MessageSquare} badge={unread} accent={panel === 'chat'} />
-        <Ctrl on onClick={() => setPanel(panel === 'people' ? null : 'people')} label="Participantes" icon={Users} badge={info.isHost ? handsUp.length : 0} accent={panel === 'people'} />
+        <Ctrl on onClick={() => setPanel(panel === 'people' ? null : 'people')} label="Participantes" icon={Users} badge={(info.isHost ? handsUp.length : 0) + waiting.length} accent={panel === 'people'} />
         <button onClick={leave} title="Salir" className="flex h-12 items-center gap-2 rounded-2xl bg-rose-600 px-4 font-black hover:bg-rose-500"><PhoneOff className="h-5 w-5" /><span className="hidden sm:inline">Salir</span></button>
         {info.isHost && <button onClick={endClass} title="Finalizar clase" className="flex h-12 items-center gap-2 rounded-2xl bg-white/10 px-4 text-sm font-black text-rose-200 hover:bg-white/20"><Power className="h-5 w-5" /><span className="hidden sm:inline">Finalizar</span></button>}
       </footer>
       {room.state === ConnectionState.Reconnecting && <div className="fixed inset-x-0 top-14 z-40 mx-auto w-fit rounded-full bg-amber-400 px-4 py-1.5 text-xs font-black text-amber-950">Reconectando…</div>}
     </div>
+  );
+}
+
+function WaitingList({ rows, full, busy, onAct }: {
+  rows: AccessRequestRow[]; full: boolean; busy: string | null;
+  onAct: (r: AccessRequestRow, action: 'admit' | 'reject', ignoreCapacity?: boolean) => void;
+}) {
+  return (
+    <ul className="space-y-1.5">
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-2 py-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-xs font-black text-amber-950">{initials(`${r.user.firstName} ${r.user.lastName}`)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold">{r.user.firstName} {r.user.lastName}</span>
+            <span className="block truncate text-[11px] text-slate-400">{r.user.email}</span>
+          </span>
+          <button disabled={busy === r.id} onClick={() => onAct(r, 'admit', full)} title={full ? 'El aula está completa: admitir excediendo el cupo' : 'Admitir'}
+            className="flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-black hover:bg-emerald-500 disabled:opacity-50">
+            {busy === r.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserCheck className="h-3.5 w-3.5" />}{full ? 'Admitir igual' : 'Admitir'}
+          </button>
+          <button disabled={busy === r.id} onClick={() => onAct(r, 'reject')} title="Rechazar" className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-rose-300 hover:bg-white/20 disabled:opacity-50"><UserX className="h-4 w-4" /></button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

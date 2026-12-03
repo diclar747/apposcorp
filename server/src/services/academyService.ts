@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { sendPushToUser } from './pushService.js';
+import { emitToManagers, emitToUser } from './realtimeHub.js';
 
 // Academia Digital de Ingenio Millonario.
 // - Capacitador = rol global `academic` + ficha AcademyStaff activa y vigente (su "membresía").
@@ -422,6 +423,20 @@ export const canManageAccess = async (user: { userId: string; roles: string[] },
   return role.role === 'staff' && (role.permissions ?? []).some((p) => p === 'students.view' || p === 'classrooms.manage');
 };
 
+/** Pedidos pendientes para entrar al aula (los ve quien puede admitir, también desde la clase en vivo). */
+export const listAccessRequests = async (classroomId: string) => {
+  const [classroom, requests, seats] = await Promise.all([
+    prisma.classroom.findUnique({ where: { id: classroomId }, select: { maxEnrolled: true } }),
+    prisma.classroomEnrollment.findMany({
+      where: { classroomId, status: 'requested' },
+      select: { id: true, joinedAt: true, user: { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } } },
+      orderBy: { joinedAt: 'asc' },
+    }),
+    countSeats(classroomId),
+  ]);
+  return { requests, seats, maxEnrolled: classroom?.maxEnrolled ?? 0, full: seats >= (classroom?.maxEnrolled ?? 0) };
+};
+
 /** Avisar a quienes pueden admitir (admins + capacitadores del aula). */
 export const notifyApprovers = async (classroomId: string, title: string, body: string) => {
   const [admins, staff] = await Promise.all([
@@ -443,6 +458,8 @@ export const resolveAccessRequest = async (enrollmentId: string, action: 'admit'
   if (action === 'reject') {
     const r = await prisma.classroomEnrollment.update({ where: { id: e.id }, data: { status: 'removed' } });
     auditAcademy(actorId, 'access.reject', 'classroom', e.classroomId, { userId: e.userId });
+    emitToUser(e.userId, 'access:update', { classroomId: e.classroomId, status: 'removed' });
+    emitToManagers(e.classroomId, 'access:resolved', { classroomId: e.classroomId, enrollmentId: e.id, action: 'reject' });
     sendPushToUser(e.userId, { title: 'Solicitud no aprobada', body: `No se aprobó tu ingreso al aula "${e.classroom.name}".`, url: '/ingenio/aula', tag: 'warning' }).catch(() => {});
     return r;
   }
@@ -450,6 +467,9 @@ export const resolveAccessRequest = async (enrollmentId: string, action: 'admit'
   if (seats >= e.classroom.maxEnrolled && !ignoreCapacity) throw new AcademyError(409, `El aula está completa (${seats}/${e.classroom.maxEnrolled}). Aumentá el cupo o admitilo igual excediendo el cupo.`);
   const r = await prisma.classroomEnrollment.update({ where: { id: e.id }, data: { status: 'active', source: 'invite', joinedAt: new Date() } });
   auditAcademy(actorId, 'access.admit', 'classroom', e.classroomId, { userId: e.userId, overCapacity: seats >= e.classroom.maxEnrolled });
+  // Quien esperaba entra al instante (su pantalla se actualiza sola) y el resto de quienes admiten ve el pedido resuelto
+  emitToUser(e.userId, 'access:update', { classroomId: e.classroomId, status: 'active' });
+  emitToManagers(e.classroomId, 'access:resolved', { classroomId: e.classroomId, enrollmentId: e.id, action: 'admit' });
   sendPushToUser(e.userId, { title: '¡Ya podés entrar al aula!', body: `Te aprobaron en "${e.classroom.name}".`, url: `/ingenio/aula/${e.classroomId}`, tag: 'success' }).catch(() => {});
   return r;
 };

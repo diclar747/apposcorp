@@ -20,6 +20,7 @@ import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
 import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
+import { useAccessWatch } from '@/hooks/useAccessRequests';
 
 interface Enrollment { id: string; userId: string; status: string; source: string; amount: number; joinedAt: string; expiresAt?: string | null; receipts?: { url: string; date: string }[] | null; user: UserCard }
 interface StaffLink { id: string; userId: string; role: string; user: UserCard }
@@ -47,6 +48,8 @@ export default function AcademyClassroomDetail() {
     load();
     academyApi.admin.settings().then((s) => setMaxLive(s.maxLive)).catch(() => {});
   }, [load]);
+  // Pedidos para entrar con el enlace: aparecen solos, sin recargar la página
+  useAccessWatch(id, () => load(), 30_000);
 
   if (!c) return <div className="p-8 text-slate-500 animate-pulse">Cargando aula...</div>;
 

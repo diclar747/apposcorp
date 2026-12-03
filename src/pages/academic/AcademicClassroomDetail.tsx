@@ -12,6 +12,7 @@ import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
 import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
+import { useAccessWatch } from '@/hooks/useAccessRequests';
 
 type Detail = Classroom & {
   staff: { userId: string; role: string; user: UserCard }[];
@@ -32,6 +33,8 @@ export default function AcademicClassroomDetail() {
 
   const load = useCallback(() => { academyApi.staff.classroom(id).then(setC).catch((e) => setError(e.message || 'No se pudo cargar')); }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Pedidos para entrar con el enlace: aparecen solos, sin recargar la página
+  useAccessWatch(c?.can.manageAccess ? id : null, () => load(), 30_000);
 
   if (error) return <EmptyState title="Aula no disponible" text={error} action={<Button asChild variant="outline"><Link to="/capacitador/aulas">Volver</Link></Button>} />;
   if (!c) return <div className="p-8 text-slate-500 animate-pulse">Cargando aula...</div>;

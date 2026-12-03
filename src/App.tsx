@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useAuthStore, useSettingsStore } from '@/stores';
+import { useNotificationStore } from '@/stores/notificationStore';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { GlobalPaywall } from '@/components/ingenio/GlobalPaywall';
 import { MaintenanceOverlay } from '@/components/shared/MaintenanceOverlay';
@@ -137,6 +138,21 @@ function App() {
     fetchCurrentUser();
     fetchSettings();
   }, [fetchCurrentUser, fetchSettings]);
+
+  // Avisos al instante: el servidor avisa por tiempo real y la campanita se actualiza sin esperar el sondeo
+  useEffect(() => {
+    if (!user?.id) return;
+    let disposed = false;
+    let off: (() => void) | undefined;
+    import('@/lib/realtime').then(({ getRealtime }) => {
+      const socket = getRealtime();
+      if (disposed || !socket) return;
+      const refresh = () => { useNotificationStore.getState().fetchNotifications(); };
+      socket.on('notification:new', refresh);
+      off = () => { socket.off('notification:new', refresh); };
+    }).catch(() => {});
+    return () => { disposed = true; off?.(); };
+  }, [user?.id]);
 
   // Afiliados: los clics hechos antes de iniciar sesión en este navegador quedan asociados al usuario
   useEffect(() => {

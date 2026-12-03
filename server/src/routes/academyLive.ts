@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
-import { AcademyError, getClassroomRole, handle } from '../services/academyService.js';
+import { AcademyError, canManageAccess, getClassroomRole, handle } from '../services/academyService.js';
 import { effectiveMaxLive, endSession, joinSession, liveConfigured, markLeft, moderate, participantsOf, receiveWebhook } from '../services/liveService.js';
 
 // Clases en vivo (servidor de video propio). Cada acción se valida contra el rol del usuario en el aula.
@@ -28,7 +28,12 @@ const sessionAccess = async (req: AuthRequest) => {
   const session = await prisma.classSession.findUnique({ where: { id: String(req.params.id) }, select: { id: true, classroomId: true, roomName: true, status: true, classroom: { select: { maxLive: true } } } });
   if (!session) throw new AcademyError(404, 'Clase no encontrada');
   const role = await getClassroomRole(req.user!, session.classroomId);
-  if (!role) throw new AcademyError(404, 'Clase no encontrada');
+  if (!role) {
+    // Quien pidió entrar con el enlace y todavía espera: decirle qué pasa en vez de "no encontrada"
+    const pending = await prisma.classroomEnrollment.findUnique({ where: { classroomId_userId: { classroomId: session.classroomId, userId: req.user!.userId } }, select: { status: true } });
+    if (pending?.status === 'requested') throw new AcademyError(403, 'Todavía no te admitieron: el docente o el administrador ya ve tu pedido. Esperá en el enlace del aula (entrás solo apenas te acepten) o volvé a tocar "Entrar ahora" en un momento.');
+    throw new AcademyError(404, 'Clase no encontrada');
+  }
   const perms = role.permissions ?? [];
   return {
     session,
@@ -47,7 +52,8 @@ router.post('/sessions/:id/join', handle(async (req: AuthRequest, res) => {
     role: role.role,
     canHost,
   });
-  res.json(result);
+  // Quien puede admitir ve, dentro de la clase, a quienes piden entrar (como en Meet)
+  res.json({ ...result, canAdmit: await canManageAccess(req.user!, session.classroomId) });
 }));
 
 router.post('/sessions/:id/leave', handle(async (req: AuthRequest, res) => {
