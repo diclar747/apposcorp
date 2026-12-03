@@ -15,11 +15,12 @@ export interface IngenioNavItem {
  * home indicator via pb-safe and stays legible over any content with an
  * opaque, blurred surface.
  */
-export function IngenioBottomNav({ items }: { items: IngenioNavItem[] }) {
+export function IngenioBottomNav({ items, rootHref = '/ingenio' }: { items: IngenioNavItem[]; rootHref?: string }) {
   const location = useLocation();
+  // La pestaña raíz solo se marca en su propia ruta; las demás también en sus subrutas
   const isActive = (href: string) =>
-    href === '/ingenio'
-      ? location.pathname === '/ingenio'
+    href === rootHref
+      ? location.pathname === rootHref
       : location.pathname.startsWith(href);
 
   return (

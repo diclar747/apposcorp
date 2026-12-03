@@ -101,6 +101,23 @@ import { getVisitorId } from '@/lib/affiliate';
 import IngenioDashboard from '@/pages/ingenio/Dashboard';
 import IngenioBudget from '@/pages/ingenio/Budget';
 import IngenioAccounts from '@/pages/ingenio/Accounts';
+import AulaHome from '@/pages/ingenio/aula/AulaHome';
+import AulaCatalog from '@/pages/ingenio/aula/AulaCatalog';
+import AulaClassroom from '@/pages/ingenio/aula/AulaClassroom';
+import AulaCalendar from '@/pages/ingenio/aula/AulaCalendar';
+import AulaMembership from '@/pages/ingenio/aula/AulaMembership';
+import AcademicLayout from '@/layouts/AcademicLayout';
+import AcademicDashboard from '@/pages/academic/AcademicDashboard';
+import AcademicClassrooms from '@/pages/academic/AcademicClassrooms';
+import AcademicClassroomDetail from '@/pages/academic/AcademicClassroomDetail';
+import AcademicCalendar from '@/pages/academic/AcademicCalendar';
+import AdminAcademyDashboard from '@/pages/admin/academy/AcademyDashboard';
+import AdminAcademyClassrooms from '@/pages/admin/academy/AcademyClassrooms';
+import AdminAcademyClassroomDetail from '@/pages/admin/academy/AcademyClassroomDetail';
+import AdminAcademyStaff from '@/pages/admin/academy/AcademyStaff';
+import AdminAcademyPlans from '@/pages/admin/academy/AcademyPlans';
+import AdminAcademyCalendar from '@/pages/admin/academy/AcademyCalendar';
+import AdminAcademySettings from '@/pages/admin/academy/AcademySettings';
 import IngenioAccountDetail from '@/pages/ingenio/AccountDetail';
 import IngenioReports from '@/pages/ingenio/Reports';
 import IngenioAcademy from '@/pages/ingenio/Academy';
@@ -193,7 +210,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/admin"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio']}>
+            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
               <AdminLayout />
             </ProtectedRoute>
           }
@@ -212,6 +229,13 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="ingenio" element={<AdminIngenio />} />
           <Route path="ingenio/materiales" element={<AdminIngenioMaterials />} />
           <Route path="ingenio/suscripciones" element={<AdminIngenioSubscriptions />} />
+          <Route path="academia" element={<AdminAcademyDashboard />} />
+          <Route path="academia/aulas" element={<AdminAcademyClassrooms />} />
+          <Route path="academia/aulas/:id" element={<AdminAcademyClassroomDetail />} />
+          <Route path="academia/capacitadores" element={<AdminAcademyStaff />} />
+          <Route path="academia/planes" element={<AdminAcademyPlans />} />
+          <Route path="academia/calendario" element={<AdminAcademyCalendar />} />
+          <Route path="academia/configuracion" element={<AdminAcademySettings />} />
           <Route path="campanas" element={<AdminPushNotifications />} />
           <Route path="planes" element={<AdminPlans />} />
           <Route path="planes/suscripciones" element={<AdminSellerSubscriptions />} />
@@ -225,7 +249,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/vendedor"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio']}>
+            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
               <SellerLayout />
             </ProtectedRoute>
           }
@@ -254,7 +278,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/app"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio']}>
+            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
               <ClientLayout />
             </ProtectedRoute>
           }
@@ -291,13 +315,18 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         <Route
           path="/ingenio"
           element={
-            <ProtectedRoute allowedRoles={['ingenio', 'client', 'seller', 'superadmin']}>
+            <ProtectedRoute allowedRoles={['ingenio', 'client', 'seller', 'superadmin', 'academic']}>
               <IngenioLayout />
             </ProtectedRoute>
           }
         >
           <Route index element={<IngenioDashboard />} />
           <Route path="cuentas" element={<IngenioAccounts />} />
+          <Route path="aula" element={<AulaHome />} />
+          <Route path="aula/catalogo" element={<AulaCatalog />} />
+          <Route path="aula/calendario" element={<AulaCalendar />} />
+          <Route path="aula/membresia" element={<AulaMembership />} />
+          <Route path="aula/:id" element={<AulaClassroom />} />
           <Route path="cuentas/:id" element={<IngenioAccountDetail />} />
           <Route path="presupuesto" element={<IngenioBudget />} />
           <Route path="reportes" element={<IngenioReports />} />
@@ -307,6 +336,21 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="wallet" element={<Navigate to="/app/wallet" replace />} />
           <Route path="profile" element={<IngenioProfile />} />
           <Route path="notificaciones" element={<ClientNotifications />} />
+        </Route>
+
+        {/* Academia: panel del capacitador (misma cuenta OSCORP, web y app) */}
+        <Route
+          path="/capacitador"
+          element={
+            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+              <AcademicLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AcademicDashboard />} />
+          <Route path="aulas" element={<AcademicClassrooms />} />
+          <Route path="aulas/:id" element={<AcademicClassroomDetail />} />
+          <Route path="calendario" element={<AcademicCalendar />} />
         </Route>
 
         {/* Fallback */}

@@ -302,6 +302,7 @@ export function getRoleName(role: string): string {
     seller: 'Vendedor',
     superadmin: 'Administrador',
     ingenio: 'Ingenio',
+    academic: 'Capacitador',
   };
   return roles[role] || role;
 }
@@ -313,6 +314,7 @@ export function getRoleColor(role: string): string {
     seller: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
     superadmin: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
     ingenio: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+    academic: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
   };
   return colors[role] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
 }

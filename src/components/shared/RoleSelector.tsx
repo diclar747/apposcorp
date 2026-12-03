@@ -5,6 +5,7 @@ import {
   Store, 
   User as UserIcon, 
   Sparkles,
+  GraduationCap,
   ChevronDown,
   RefreshCcw
 } from 'lucide-react';
@@ -44,6 +45,13 @@ const ROLE_CONFIG = {
     bg: 'bg-violet-50 dark:bg-violet-900/20',
     path: '/ingenio'
   },
+  academic: {
+    label: 'Capacitador',
+    icon: GraduationCap,
+    color: 'text-amber-600 dark:text-amber-400',
+    bg: 'bg-amber-50 dark:bg-amber-900/20',
+    path: '/capacitador'
+  },
   client: {
     label: 'Cliente',
     icon: UserIcon,
@@ -71,7 +79,7 @@ export const RoleSelector: React.FC = () => {
   if (hasClient && hasIngenio && roles.length === 2) return null;
 
   const currentRole = activeRole || 'client';
-  const config = ROLE_CONFIG[currentRole as keyof typeof ROLE_CONFIG];
+  const config = ROLE_CONFIG[currentRole as keyof typeof ROLE_CONFIG] ?? ROLE_CONFIG.client;
   const Icon = config.icon;
 
   const handleRoleChange = (role: UserRole) => {
@@ -108,7 +116,7 @@ export const RoleSelector: React.FC = () => {
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="my-1 opacity-50" />
         
-        {user.roles.map((role) => {
+        {user.roles.filter((role) => role in ROLE_CONFIG).map((role) => {
           const roleConfig = ROLE_CONFIG[role as keyof typeof ROLE_CONFIG];
           const RoleIcon = roleConfig.icon;
           const isSelected = activeRole === role;

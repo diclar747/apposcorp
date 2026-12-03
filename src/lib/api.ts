@@ -631,6 +631,73 @@ export const settingsApi = {
     }),
 };
 
+// Academia Digital (Ingenio Millonario): super admin, capacitadores y alumnos
+const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+const qs = (params?: Record<string, string | number | undefined>) => {
+  const q = new URLSearchParams();
+  Object.entries(params ?? {}).forEach(([k, v]) => v !== undefined && v !== '' && q.set(k, String(v)));
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+export const academyApi = {
+  admin: {
+    meta: () => fetchWithAuth('/academy/admin/meta'),
+    dashboard: () => fetchWithAuth('/academy/admin/dashboard'),
+    searchUsers: (q: string) => fetchWithAuth(`/academy/admin/users/search${qs({ q })}`),
+    staff: () => fetchWithAuth('/academy/admin/staff'),
+    createStaff: (data: Record<string, unknown>) => fetchWithAuth('/academy/admin/staff', json('POST', data)),
+    updateStaff: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/staff/${id}`, json('PUT', data)),
+    removeStaff: (id: string) => fetchWithAuth(`/academy/admin/staff/${id}`, json('DELETE')),
+    classrooms: () => fetchWithAuth('/academy/admin/classrooms'),
+    classroom: (id: string) => fetchWithAuth(`/academy/admin/classrooms/${id}`),
+    createClassroom: (data: Record<string, unknown>) => fetchWithAuth('/academy/admin/classrooms', json('POST', data)),
+    updateClassroom: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/classrooms/${id}`, json('PUT', data)),
+    deleteClassroom: (id: string) => fetchWithAuth(`/academy/admin/classrooms/${id}`, json('DELETE')),
+    assignStaff: (id: string, data: { userId: string; role: string; reservedSeat?: boolean }) => fetchWithAuth(`/academy/admin/classrooms/${id}/staff`, json('POST', data)),
+    unassignStaff: (id: string, userId: string) => fetchWithAuth(`/academy/admin/classrooms/${id}/staff/${userId}`, json('DELETE')),
+    enroll: (id: string, data: { userId: string; ignoreCapacity?: boolean }) => fetchWithAuth(`/academy/admin/classrooms/${id}/enrollments`, json('POST', data)),
+    enrollmentAction: (enrollmentId: string, data: { action: string; amount?: number; ignoreCapacity?: boolean }) =>
+      fetchWithAuth(`/academy/admin/enrollments/${enrollmentId}`, json('PATCH', data)),
+    sessions: (params?: { from?: string; to?: string }) => fetchWithAuth(`/academy/admin/sessions${qs(params)}`),
+    createSession: (classroomId: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/classrooms/${classroomId}/sessions`, json('POST', data)),
+    updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/sessions/${id}`, json('PUT', data)),
+    cancelSession: (id: string) => fetchWithAuth(`/academy/admin/sessions/${id}`, json('DELETE')),
+    plans: () => fetchWithAuth('/academy/admin/plans'),
+    createPlan: (data: Record<string, unknown>) => fetchWithAuth('/academy/admin/plans', json('POST', data)),
+    updatePlan: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/plans/${id}`, json('PUT', data)),
+    deletePlan: (id: string) => fetchWithAuth(`/academy/admin/plans/${id}`, json('DELETE')),
+    memberships: (status?: string) => fetchWithAuth(`/academy/admin/memberships${qs({ status })}`),
+    membershipAction: (id: string, data: { action: string; amount?: number; days?: number; notes?: string }) => fetchWithAuth(`/academy/admin/memberships/${id}`, json('PATCH', data)),
+    grantMembership: (data: { userId: string; planId: string }) => fetchWithAuth('/academy/admin/memberships', json('POST', data)),
+    students: (q?: string) => fetchWithAuth(`/academy/admin/students${qs({ q })}`),
+    setGraduate: (userId: string, graduated: boolean) => fetchWithAuth(`/academy/admin/graduates/${userId}`, json('PATCH', { graduated })),
+    settings: () => fetchWithAuth('/academy/admin/settings'),
+    updateSettings: (data: Record<string, unknown>) => fetchWithAuth('/academy/admin/settings', json('PUT', data)),
+    audit: (limit = 200) => fetchWithAuth(`/academy/admin/audit${qs({ limit })}`),
+  },
+  staff: {
+    me: () => fetchWithAuth('/academy/staff/me'),
+    dashboard: () => fetchWithAuth('/academy/staff/dashboard'),
+    classrooms: () => fetchWithAuth('/academy/staff/classrooms'),
+    classroom: (id: string) => fetchWithAuth(`/academy/staff/classrooms/${id}`),
+    calendar: (params?: { from?: string; to?: string }) => fetchWithAuth(`/academy/staff/calendar${qs(params)}`),
+    createSession: (classroomId: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/classrooms/${classroomId}/sessions`, json('POST', data)),
+    updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('PUT', data)),
+    cancelSession: (id: string) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('DELETE')),
+  },
+  student: {
+    home: () => fetchWithAuth('/academy/me'),
+    calendar: () => fetchWithAuth('/academy/calendar'),
+    plans: () => fetchWithAuth('/academy/plans'),
+    myMemberships: () => fetchWithAuth('/academy/memberships/me'),
+    subscribe: (data: { planId: string; method: 'WALLET' | 'BANK_TRANSFER'; receipt?: string }) => fetchWithAuth('/academy/memberships', json('POST', data)),
+    catalog: () => fetchWithAuth('/academy/catalog'),
+    classroom: (id: string) => fetchWithAuth(`/academy/classrooms/${id}`),
+    join: (id: string, data: { method?: 'WALLET' | 'BANK_TRANSFER'; receipt?: string } = {}) => fetchWithAuth(`/academy/classrooms/${id}/join`, json('POST', data)),
+    leave: (id: string) => fetchWithAuth(`/academy/classrooms/${id}/leave`, json('POST', {})),
+  },
+};
+
 // Finances API
 // Ingenio: cuentas (efectivo, caja de ahorro, cuenta corriente, billetera, tarjeta), transferencias y ajustes
 export const financeAccountsApi = {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Target, User, BookOpen, Wallet, PieChart, LogOut, Sun, Moon, FileText, ChevronRight, Landmark
+  Target, User, BookOpen, Wallet, PieChart, LogOut, Sun, Moon, FileText, ChevronRight, Landmark, GraduationCap
 } from "lucide-react";
 import { useAuthStore, useThemeStore } from "@/stores";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -17,6 +17,7 @@ import { IngenioBottomNav, type IngenioNavItem } from "@/components/ingenio/Inge
 const menuItems: (IngenioNavItem & { label: string })[] = [
   { icon: Target, label: "Finanzas Master", short: "Finanzas", href: "/ingenio" },
   { icon: Landmark, label: "Mis Cuentas", short: "Cuentas", href: "/ingenio/cuentas" },
+  { icon: GraduationCap, label: "Aula Virtual", short: "Aula", href: "/ingenio/aula" },
   { icon: PieChart, label: "Presupuesto", short: "Presupuesto", href: "/ingenio/presupuesto" },
   { icon: FileText, label: "Reportes", short: "Reportes", href: "/ingenio/reportes" },
   { icon: BookOpen, label: "Academia", short: "Academia", href: "/ingenio/academia" },
@@ -179,8 +180,8 @@ export default function IngenioLayout() {
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      {/* En el celular el Perfil se abre desde el encabezado: la barra queda en 5 pestañas */}
-      <IngenioBottomNav items={menuItems.filter((item) => item.href !== '/ingenio/profile')} />
+      {/* Presupuesto y Perfil se abren desde el menú de cuenta: la barra queda en 5 pestañas */}
+      <IngenioBottomNav items={menuItems.filter((item) => item.href !== '/ingenio/profile' && item.href !== '/ingenio/presupuesto')} />
 
       {/* Account Sheet (mobile) */}
       <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
@@ -206,6 +207,15 @@ export default function IngenioLayout() {
               <span className="text-sm font-medium text-slate-500">Cambiar rol</span>
               <RoleSelector />
             </div>
+
+            <button
+              onClick={() => { setAccountOpen(false); navigate('/ingenio/presupuesto'); }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-transform"
+            >
+              <PieChart className="w-5 h-5 text-slate-400" />
+              <span className="font-semibold text-sm flex-1 text-left">Presupuesto</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
 
             <button
               onClick={() => { setAccountOpen(false); navigate('/ingenio/profile'); }}

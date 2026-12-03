@@ -18,6 +18,7 @@ const NotFoundPage: React.FC = () => {
   const getDashboardPath = () => {
     switch (activeRole) {
       case 'superadmin': return '/admin';
+      case 'academic': return '/capacitador';
       case 'seller': return '/vendedor';
       case 'ingenio': return '/ingenio';
       case 'client': return '/app';

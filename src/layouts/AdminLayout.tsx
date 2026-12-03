@@ -29,6 +29,7 @@ import {
   XCircle,
   Clock,
   Megaphone,
+  GraduationCap,
 } from 'lucide-react';
 import { useAuthStore, useNotificationStore } from '@/stores';
 import { useThemeStore } from '@/stores/themeStore';
@@ -64,6 +65,7 @@ const sidebarItems = [
   { icon: Sparkles, label: 'Ingenio Millonario', href: '/admin/ingenio' },
   { icon: ShieldCheck, label: 'Suscripciones Ingenio', href: '/admin/ingenio/suscripciones' },
   { icon: BookOpen, label: 'Materiales Ingenio', href: '/admin/ingenio/materiales' },
+  { icon: GraduationCap, label: 'Academia Digital', href: '/admin/academia' },
   { icon: Send, label: 'Campañas', href: '/admin/campanas' },
   { icon: ShieldCheck, label: 'Planes', href: '/admin/planes' },
   { icon: ShieldCheck, label: 'Susc. Vendedores', href: '/admin/planes/suscripciones' },

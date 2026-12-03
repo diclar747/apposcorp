@@ -26,9 +26,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (allowedRoles && activeRole && !allowedRoles.includes(activeRole)) {
     // Redirect to their default dashboard if they don't have access to this one
-    const targetPath = activeRole === 'superadmin' ? '/admin' : 
-                      activeRole === 'seller' ? '/vendedor' : 
-                      activeRole === 'client' ? '/app' : '/';
+    const targetPath = activeRole === 'superadmin' ? '/admin' :
+                      activeRole === 'academic' ? '/capacitador' :
+                      activeRole === 'seller' ? '/vendedor' :
+                      activeRole === 'client' ? '/app' :
+                      activeRole === 'ingenio' ? '/ingenio' : '/';
     
     return <Navigate to={targetPath} replace />;
   }

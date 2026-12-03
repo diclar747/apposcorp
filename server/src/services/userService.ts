@@ -8,7 +8,8 @@ const { hash } = pkg;
 
 // Roles que alguien puede elegir al registrarse solo. 'superadmin' únicamente lo asigna otro superadmin.
 export const PUBLIC_ROLES: UserRole[] = ['client', 'seller', 'ingenio'];
-export const ALL_ROLES: UserRole[] = ['client', 'seller', 'ingenio', 'superadmin'];
+// 'academic' (capacitador) se asigna desde Academia → Capacitadores, junto con su ficha y permisos
+export const ALL_ROLES: UserRole[] = ['client', 'seller', 'ingenio', 'superadmin', 'academic'];
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*?&]/;

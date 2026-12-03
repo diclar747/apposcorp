@@ -97,6 +97,8 @@ export default function LoginPage() {
         const currentUser = useAuthStore.getState().user;
         if (currentUser?.roles.includes('superadmin')) {
           navigate('/admin');
+        } else if (currentUser?.roles.includes('academic')) {
+          navigate('/capacitador');
         } else if (currentUser?.roles.includes('seller')) {
           navigate('/vendedor');
         } else if (currentUser?.roles.includes('client')) {
@@ -126,6 +128,8 @@ export default function LoginPage() {
       const currentUser = useAuthStore.getState().user;
       if (currentUser?.roles.includes('superadmin')) {
         navigate('/admin');
+      } else if (currentUser?.roles.includes('academic')) {
+        navigate('/capacitador');
       } else if (currentUser?.roles.includes('seller')) {
         navigate('/vendedor');
       } else if (currentUser?.roles.includes('client')) {
@@ -165,6 +169,8 @@ export default function LoginPage() {
         const currentUser = useAuthStore.getState().user;
         if (currentUser?.roles.includes('superadmin')) {
           navigate('/admin');
+        } else if (currentUser?.roles.includes('academic')) {
+          navigate('/capacitador');
         } else if (currentUser?.roles.includes('seller')) {
           navigate('/vendedor');
         } else if (currentUser?.roles.includes('client')) {

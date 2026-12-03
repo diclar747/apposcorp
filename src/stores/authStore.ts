@@ -97,6 +97,7 @@ export const useAuthStore = create<AuthState>()(
 
           // Determine initial active role
           const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
+            response.user.roles.includes('academic') ? 'academic' :
             response.user.roles.includes('seller') ? 'seller' :
             response.user.roles.includes('client') ? 'client' :
             response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
@@ -135,6 +136,7 @@ export const useAuthStore = create<AuthState>()(
           }
 
           const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
+            response.user.roles.includes('academic') ? 'academic' :
             response.user.roles.includes('seller') ? 'seller' :
             response.user.roles.includes('client') ? 'client' :
             response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
@@ -168,6 +170,7 @@ export const useAuthStore = create<AuthState>()(
 
           // Determine initial active role
           const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
+            response.user.roles.includes('academic') ? 'academic' :
             response.user.roles.includes('seller') ? 'seller' :
             response.user.roles.includes('client') ? 'client' :
             response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
@@ -259,6 +262,7 @@ export const useAuthStore = create<AuthState>()(
             user,
             isAuthenticated: true,
             activeRole: get().activeRole || (user.roles.includes('superadmin') ? 'superadmin' :
+              user.roles.includes('academic') ? 'academic' :
               user.roles.includes('seller') ? 'seller' :
               user.roles.includes('client') ? 'client' :
               user.roles.includes('ingenio') ? 'ingenio' : 'client'),

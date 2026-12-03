@@ -293,6 +293,185 @@ const STATEMENTS: string[] = [
   addForeignKey('account_movements_userId_fkey', 'account_movements', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('account_movements_fromAccountId_fkey', 'account_movements', `FOREIGN KEY ("fromAccountId") REFERENCES "financial_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('account_movements_toAccountId_fkey', 'account_movements', `FOREIGN KEY ("toAccountId") REFERENCES "financial_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  // Academia Digital (Ingenio Millonario): roles, capacitadores, planes, membresías, aulas, clases, auditoría
+  `ALTER TYPE "UserRole" ADD VALUE IF NOT EXISTS 'academic'`,
+  `ALTER TABLE "ingenio_students" ADD COLUMN IF NOT EXISTS "graduatedAt" TIMESTAMP(3)`,
+  `CREATE TABLE IF NOT EXISTS "academy_staff" (
+      "id" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "title" TEXT NOT NULL DEFAULT 'teacher',
+      "permissions" TEXT[],
+      "status" TEXT NOT NULL DEFAULT 'active',
+      "startsAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "expiresAt" TIMESTAMP(3),
+      "specialty" TEXT,
+      "bio" TEXT,
+      "notes" TEXT,
+      "createdById" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "academy_staff_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "academy_plans" (
+      "id" TEXT NOT NULL,
+      "name" TEXT NOT NULL,
+      "description" TEXT,
+      "benefits" TEXT[],
+      "price" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "period" TEXT NOT NULL DEFAULT 'monthly',
+      "includesAllClassrooms" BOOLEAN NOT NULL DEFAULT false,
+      "classroomIds" TEXT[],
+      "eligibility" TEXT NOT NULL DEFAULT 'ingenio',
+      "isActive" BOOLEAN NOT NULL DEFAULT true,
+      "order" INTEGER NOT NULL DEFAULT 0,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "academy_plans_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "academy_memberships" (
+      "id" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "planId" TEXT NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'pending_approval',
+      "amount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "paidAmount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "paymentMethod" TEXT,
+      "receipts" JSONB DEFAULT '[]',
+      "startsAt" TIMESTAMP(3),
+      "expiresAt" TIMESTAMP(3),
+      "reminderSentAt" TIMESTAMP(3),
+      "approvedAt" TIMESTAMP(3),
+      "approvedById" TEXT,
+      "notes" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "academy_memberships_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "classrooms" (
+      "id" TEXT NOT NULL,
+      "name" TEXT NOT NULL,
+      "slug" TEXT NOT NULL,
+      "description" TEXT NOT NULL DEFAULT '',
+      "coverImage" TEXT,
+      "category" TEXT NOT NULL DEFAULT 'General',
+      "objectives" TEXT[],
+      "maxEnrolled" INTEGER NOT NULL DEFAULT 50,
+      "maxLive" INTEGER NOT NULL DEFAULT 10,
+      "staffCountsCapacity" BOOLEAN NOT NULL DEFAULT false,
+      "modality" TEXT NOT NULL DEFAULT 'live',
+      "access" TEXT NOT NULL DEFAULT 'membership',
+      "eligibility" TEXT NOT NULL DEFAULT 'ingenio',
+      "price" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "period" TEXT NOT NULL DEFAULT 'once',
+      "startsAt" TIMESTAMP(3),
+      "endsAt" TIMESTAMP(3),
+      "timezone" TEXT NOT NULL DEFAULT 'America/Asuncion',
+      "scheduleNote" TEXT,
+      "status" TEXT NOT NULL DEFAULT 'draft',
+      "waitlistEnabled" BOOLEAN NOT NULL DEFAULT true,
+      "recordingsEnabled" BOOLEAN NOT NULL DEFAULT false,
+      "createdById" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "classrooms_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "classroom_enrollments" (
+      "id" TEXT NOT NULL,
+      "classroomId" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'active',
+      "source" TEXT NOT NULL DEFAULT 'admin',
+      "amount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "paymentMethod" TEXT,
+      "receipts" JSONB DEFAULT '[]',
+      "expiresAt" TIMESTAMP(3),
+      "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "classroom_enrollments_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "classroom_staff" (
+      "id" TEXT NOT NULL,
+      "classroomId" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "role" TEXT NOT NULL DEFAULT 'teacher',
+      "reservedSeat" BOOLEAN NOT NULL DEFAULT true,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+      CONSTRAINT "classroom_staff_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "class_sessions" (
+      "id" TEXT NOT NULL,
+      "classroomId" TEXT NOT NULL,
+      "title" TEXT NOT NULL,
+      "description" TEXT,
+      "startsAt" TIMESTAMP(3) NOT NULL,
+      "endsAt" TIMESTAMP(3) NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'scheduled',
+      "hostId" TEXT,
+      "roomName" TEXT NOT NULL,
+      "startedAt" TIMESTAMP(3),
+      "endedAt" TIMESTAMP(3),
+      "reminderSentAt" TIMESTAMP(3),
+      "startReminderSentAt" TIMESTAMP(3),
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+  
+      CONSTRAINT "class_sessions_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "session_attendances" (
+      "id" TEXT NOT NULL,
+      "sessionId" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "role" TEXT NOT NULL DEFAULT 'student',
+      "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "leftAt" TIMESTAMP(3),
+      "durationSec" INTEGER NOT NULL DEFAULT 0,
+      "connections" INTEGER NOT NULL DEFAULT 1,
+  
+      CONSTRAINT "session_attendances_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "academy_audit_logs" (
+      "id" TEXT NOT NULL,
+      "actorId" TEXT,
+      "action" TEXT NOT NULL,
+      "entity" TEXT NOT NULL,
+      "entityId" TEXT,
+      "details" JSONB,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+      CONSTRAINT "academy_audit_logs_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "academy_staff_userId_key" ON "academy_staff"("userId")`,
+  `CREATE INDEX IF NOT EXISTS "academy_memberships_userId_idx" ON "academy_memberships"("userId")`,
+  `CREATE INDEX IF NOT EXISTS "academy_memberships_status_expiresAt_idx" ON "academy_memberships"("status", "expiresAt")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "classrooms_slug_key" ON "classrooms"("slug")`,
+  `CREATE INDEX IF NOT EXISTS "classroom_enrollments_userId_idx" ON "classroom_enrollments"("userId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "classroom_enrollments_classroomId_userId_key" ON "classroom_enrollments"("classroomId", "userId")`,
+  `CREATE INDEX IF NOT EXISTS "classroom_staff_userId_idx" ON "classroom_staff"("userId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "classroom_staff_classroomId_userId_key" ON "classroom_staff"("classroomId", "userId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "class_sessions_roomName_key" ON "class_sessions"("roomName")`,
+  `CREATE INDEX IF NOT EXISTS "class_sessions_classroomId_startsAt_idx" ON "class_sessions"("classroomId", "startsAt")`,
+  `CREATE INDEX IF NOT EXISTS "class_sessions_status_startsAt_idx" ON "class_sessions"("status", "startsAt")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "session_attendances_sessionId_userId_key" ON "session_attendances"("sessionId", "userId")`,
+  `CREATE INDEX IF NOT EXISTS "academy_audit_logs_entity_entityId_idx" ON "academy_audit_logs"("entity", "entityId")`,
+  `CREATE INDEX IF NOT EXISTS "academy_audit_logs_createdAt_idx" ON "academy_audit_logs"("createdAt")`,
+  addForeignKey('academy_staff_userId_fkey', 'academy_staff', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('academy_memberships_userId_fkey', 'academy_memberships', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('academy_memberships_planId_fkey', 'academy_memberships', `FOREIGN KEY ("planId") REFERENCES "academy_plans"("id") ON DELETE RESTRICT ON UPDATE CASCADE`),
+  addForeignKey('classroom_enrollments_classroomId_fkey', 'classroom_enrollments', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('classroom_enrollments_userId_fkey', 'classroom_enrollments', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('classroom_staff_classroomId_fkey', 'classroom_staff', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('classroom_staff_userId_fkey', 'classroom_staff', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('class_sessions_classroomId_fkey', 'class_sessions', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('class_sessions_hostId_fkey', 'class_sessions', `FOREIGN KEY ("hostId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE`),
+  addForeignKey('session_attendances_sessionId_fkey', 'session_attendances', `FOREIGN KEY ("sessionId") REFERENCES "class_sessions"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('session_attendances_userId_fkey', 'session_attendances', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('academy_audit_logs_actorId_fkey', 'academy_audit_logs', `FOREIGN KEY ("actorId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE`),
 ];
 
 // Red de seguridad: si alguien agrega acá una sentencia destructiva, no se ejecuta.
@@ -315,6 +494,6 @@ export const ensureSchema = async () => {
     }
   }
   if (failed) console.error(`[esquema] ${failed} sentencia(s) fallaron; revisar el log de arriba`);
-  else console.log('🗄️  Esquema verificado (afiliados, imágenes, prueba de tiendas, cuentas de Ingenio)');
+  else console.log('🗄️  Esquema verificado (afiliados, imágenes, prueba de tiendas, cuentas de Ingenio, academia)');
   return { total: STATEMENTS.length, failed };
 };
