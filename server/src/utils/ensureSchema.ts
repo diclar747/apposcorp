@@ -542,6 +542,25 @@ const STATEMENTS: string[] = [
   `ALTER TABLE "classrooms" ADD COLUMN IF NOT EXISTS "accessCode" TEXT`,
   `ALTER TABLE "classrooms" ADD COLUMN IF NOT EXISTS "requireApproval" BOOLEAN NOT NULL DEFAULT true`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "classrooms_accessCode_key" ON "classrooms"("accessCode")`,
+  // Academia: chat completo (adjuntos en el almacenamiento propio y reacciones con emoji)
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileKey" TEXT`,
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileName" TEXT`,
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileMime" TEXT`,
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileSize" INTEGER`,
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileKind" TEXT`,
+  `ALTER TABLE "classroom_messages" ADD COLUMN IF NOT EXISTS "fileDuration" INTEGER`,
+  `CREATE TABLE IF NOT EXISTS "message_reactions" (
+    "id" TEXT NOT NULL,
+    "messageId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "emoji" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "message_reactions_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE INDEX IF NOT EXISTS "message_reactions_messageId_idx" ON "message_reactions"("messageId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "message_reactions_messageId_userId_emoji_key" ON "message_reactions"("messageId", "userId", "emoji")`,
+  addForeignKey('message_reactions_messageId_fkey', 'message_reactions', `FOREIGN KEY ("messageId") REFERENCES "classroom_messages"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('message_reactions_userId_fkey', 'message_reactions', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
 ];
 
 // Red de seguridad: si alguien agrega acá una sentencia destructiva, no se ejecuta.

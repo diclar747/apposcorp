@@ -67,6 +67,7 @@ model User {
   academyAuditLogs         AcademyAuditLog[]     @relation("AcademyAuditActor")
   classroomMessages        ClassroomMessage[]
   messageReports           MessageReport[]
+  messageReactions         MessageReaction[]
   libraryResources         LibraryResource[]
 
   @@map("users")
@@ -1547,6 +1548,13 @@ model ClassroomMessage {
   channel     String             @default("general") // general | questions | announcements
   body        String
   imageUrl    String?
+  // Adjunto en el almacenamiento propio (MinIO): foto, video, audio, nota de voz o archivo
+  fileKey      String?
+  fileName     String?
+  fileMime     String?
+  fileSize     Int?
+  fileKind     String? // image | video | audio | voice | file
+  fileDuration Int? // segundos (audios y notas de voz)
   resourceId  String?
   replyToId   String?
   isPinned    Boolean            @default(false)
@@ -1558,9 +1566,25 @@ model ClassroomMessage {
   classroom   Classroom          @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   reports     MessageReport[]
+  reactions   MessageReaction[]
 
   @@index([classroomId, channel, createdAt])
   @@map("classroom_messages")
+}
+
+// Reacciones con emoji a los mensajes del chat del aula (una por persona y emoji)
+model MessageReaction {
+  id        String           @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime         @default(now())
+  message   ClassroomMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("message_reactions")
 }
 
 model MessageReport {

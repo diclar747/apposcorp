@@ -34,8 +34,8 @@ export const presignUpload = async (key: string, contentType: string, size: numb
   return getSignedUrl(pub, new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: 15 * 60 });
 };
 
-/** Enlace firmado de lectura (5 min). download=true fuerza la descarga con el nombre del archivo. */
-export const presignRead = async (key: string, opts: { download?: boolean; filename?: string; contentType?: string | null } = {}) => {
+/** Enlace firmado de lectura (5 min por defecto). download=true fuerza la descarga con el nombre del archivo. */
+export const presignRead = async (key: string, opts: { download?: boolean; filename?: string; contentType?: string | null; expiresIn?: number } = {}) => {
   const { pub, bucket } = getClients();
   const name = (opts.filename || 'archivo').replace(/[^\w.\- ()áéíóúñÁÉÍÓÚÑ]/g, '_').slice(0, 120);
   return getSignedUrl(pub, new GetObjectCommand({
@@ -43,7 +43,7 @@ export const presignRead = async (key: string, opts: { download?: boolean; filen
     Key: key,
     ResponseContentDisposition: `${opts.download ? 'attachment' : 'inline'}; filename="${encodeURIComponent(name)}"; filename*=UTF-8''${encodeURIComponent(name)}`,
     ...(opts.contentType ? { ResponseContentType: opts.contentType } : {}),
-  }), { expiresIn: 5 * 60 });
+  }), { expiresIn: opts.expiresIn ?? 5 * 60 });
 };
 
 export const headObject = async (key: string) => {

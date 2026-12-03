@@ -701,8 +701,13 @@ export const academyApi = {
   },
   chat: {
     messages: (classroomId: string, channel: string, before?: string) => fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages${qs({ channel, before })}`),
-    send: (classroomId: string, data: { channel: string; body: string; image?: string | null; replyToId?: string | null }) =>
-      fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages`, json('POST', data)),
+    send: (classroomId: string, data: {
+      channel: string; body: string; image?: string | null; replyToId?: string | null;
+      attachment?: { key: string; name: string; mimeType: string; duration?: number; voice?: boolean } | null;
+    }) => fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages`, json('POST', data)),
+    requestUpload: (classroomId: string, data: { channel: string; filename: string; mimeType: string; size: number }) =>
+      fetchWithAuth(`/academy/chat/classrooms/${classroomId}/uploads`, json('POST', data)),
+    react: (id: string, emoji: string) => fetchWithAuth(`/academy/chat/messages/${id}/react`, json('POST', { emoji })),
     edit: (id: string, body: string) => fetchWithAuth(`/academy/chat/messages/${id}`, json('PATCH', { body })),
     remove: (id: string) => fetchWithAuth(`/academy/chat/messages/${id}`, json('DELETE')),
     pin: (id: string) => fetchWithAuth(`/academy/chat/messages/${id}/pin`, json('POST', {})),

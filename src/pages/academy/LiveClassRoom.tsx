@@ -4,7 +4,7 @@ import {
   Room, RoomEvent, Track, ConnectionState, type Participant, type RemoteParticipant, type TrackPublication,
 } from 'livekit-client';
 import {
-  Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Hand, MessageSquare, Users, PhoneOff, Radio, Loader2, Send, X, VolumeX, UserMinus, Power, UserCheck, UserX, DoorOpen,
+  Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Hand, MessageSquare, Users, PhoneOff, Radio, Loader2, Send, X, VolumeX, UserMinus, Power, UserCheck, UserX, DoorOpen, Smile,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { academyApi } from '@/lib/api';
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
 import { useAccessRequests, type AccessRequestRow } from '@/hooks/useAccessRequests';
+import { EmojiPicker } from '@/components/academy/EmojiPicker';
 
 // Sala de clase en vivo de OSCORP: video por el servidor propio (LiveKit autoalojado), interfaz 100 % nuestra.
 // El chat de la videollamada viaja por el canal de datos de la sala y no se guarda (el chat del aula es otro).
@@ -363,6 +364,7 @@ function Tile({ participant, source, large, hand, speaking }: { participant: Par
 
 function ChatPanel({ messages, myId, onSend }: { messages: ChatMsg[]; myId: string; onSend: (text: string) => void }) {
   const [text, setText] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length]);
   const submit = (e: React.FormEvent) => {
@@ -384,7 +386,9 @@ function ChatPanel({ messages, myId, onSend }: { messages: ChatMsg[]; myId: stri
         ))}
         <div ref={endRef} />
       </div>
-      <form onSubmit={submit} className="flex gap-2 border-t border-white/10 p-3">
+      <form onSubmit={submit} className="relative flex gap-2 border-t border-white/10 p-3">
+        {emojiOpen && <EmojiPicker dark className="absolute bottom-full left-3 mb-2" onPick={(e) => setText((t) => (t + e).slice(0, 1000))} onClose={() => setEmojiOpen(false)} />}
+        <button type="button" onClick={() => setEmojiOpen((v) => !v)} title="Emojis" className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', emojiOpen ? 'bg-amber-400 text-amber-950' : 'bg-white/10 text-slate-200')}><Smile className="h-5 w-5" /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Escribí un mensaje…" className="h-11 min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-sm outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-amber-400" />
         <button type="submit" className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400 text-amber-950"><Send className="h-4 w-4" /></button>
       </form>
