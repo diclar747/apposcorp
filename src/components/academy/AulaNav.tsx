@@ -1,11 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, LayoutGrid, CalendarDays, Crown } from 'lucide-react';
+import { Home, LayoutGrid, CalendarDays, Crown, Library } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
   { href: '/ingenio/aula', label: 'Inicio', icon: Home },
   { href: '/ingenio/aula/catalogo', label: 'Catálogo de aulas', icon: LayoutGrid },
   { href: '/ingenio/aula/calendario', label: 'Calendario', icon: CalendarDays },
+  { href: '/ingenio/aula/biblioteca', label: 'Biblioteca', icon: Library },
   { href: '/ingenio/aula/membresia', label: 'Mi membresía', icon: Crown },
 ];
 

@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { LibraryPanel } from '@/components/academy/LibraryPanel';
 import { useAuthStore } from '@/stores';
 
 type Detail = Classroom & {
@@ -34,7 +35,7 @@ export default function AcademicClassroomDetail() {
   if (error) return <EmptyState title="Aula no disponible" text={error} action={<Button asChild variant="outline"><Link to="/capacitador/aulas">Volver</Link></Button>} />;
   if (!c) return <div className="p-8 text-slate-500 animate-pulse">Cargando aula...</div>;
 
-  const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && new Date(s.endsAt).getTime() > now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && s.status !== 'ended' && new Date(s.endsAt).getTime() > now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const past = c.sessions.filter((s) => !upcoming.includes(s));
   const students = (c.enrollments ?? []).filter((e) => e.status === 'active');
   const waiting = (c.enrollments ?? []).filter((e) => e.status === 'waitlist');
@@ -64,6 +65,7 @@ export default function AcademicClassroomDetail() {
         <TabsList className="rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">
           <TabsTrigger value="clases" className="rounded-xl font-bold">Clases</TabsTrigger>
           <TabsTrigger value="chat" className="rounded-xl font-bold">Chat</TabsTrigger>
+          <TabsTrigger value="materiales" className="rounded-xl font-bold">Materiales</TabsTrigger>
           {c.can.viewStudents && <TabsTrigger value="alumnos" className="rounded-xl font-bold">Participantes ({students.length})</TabsTrigger>}
           <TabsTrigger value="equipo" className="rounded-xl font-bold">Equipo</TabsTrigger>
         </TabsList>
@@ -118,6 +120,10 @@ export default function AcademicClassroomDetail() {
 
         <TabsContent value="chat" className="mt-4">
           <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff canModerate={c.can.moderate} />
+        </TabsContent>
+
+        <TabsContent value="materiales" className="mt-4">
+          <LibraryPanel classroomId={c.id} />
         </TabsContent>
 
         <TabsContent value="equipo" className="mt-4">

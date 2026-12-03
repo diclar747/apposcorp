@@ -685,6 +685,16 @@ export const academyApi = {
     updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('PUT', data)),
     cancelSession: (id: string) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('DELETE')),
   },
+  library: {
+    status: () => fetchWithAuth('/academy/library/status'),
+    list: (classroomId?: string | null) => fetchWithAuth(`/academy/library${qs({ classroomId: classroomId ?? 'general' })}`),
+    requestUpload: (data: { classroomId?: string | null; filename: string; mimeType: string; size: number }) => fetchWithAuth('/academy/library/uploads', json('POST', data)),
+    create: (data: Record<string, unknown>) => fetchWithAuth('/academy/library', json('POST', data)),
+    open: (id: string, download = false) => fetchWithAuth(`/academy/library/${id}/open${download ? '?download=1' : ''}`),
+    update: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/library/${id}`, json('PATCH', data)),
+    replaceFile: (id: string, key: string) => fetchWithAuth(`/academy/library/${id}/file`, json('PUT', { key })),
+    remove: (id: string) => fetchWithAuth(`/academy/library/${id}`, json('DELETE')),
+  },
   chat: {
     messages: (classroomId: string, channel: string, before?: string) => fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages${qs({ channel, before })}`),
     send: (classroomId: string, data: { channel: string; body: string; image?: string | null; replyToId?: string | null }) =>

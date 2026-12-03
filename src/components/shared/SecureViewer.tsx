@@ -10,9 +10,11 @@ interface SecureViewerProps {
   type: 'pdf' | 'video' | 'audio' | 'doc';
   title: string;
   onClose?: () => void;
+  /** false = nunca usar el visor de Google en el celular (la biblioteca de la Academia no depende de terceros) */
+  allowExternalViewer?: boolean;
 }
 
-export function SecureViewer({ url, type, title, onClose }: SecureViewerProps) {
+export function SecureViewer({ url, type, title, onClose, allowExternalViewer = true }: SecureViewerProps) {
   const [loading, setLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,7 +138,7 @@ export function SecureViewer({ url, type, title, onClose }: SecureViewerProps) {
           <div className="w-full h-full bg-slate-900 flex flex-col relative overflow-hidden">
             {/* Google Docs Viewer for mobile (handles fit and zoom better, but DOES NOT support data: URIs) */}
             <iframe
-              src={(window.innerWidth < 768 && !isDataUrl)
+              src={(allowExternalViewer && window.innerWidth < 768 && !isDataUrl)
                 ? `https://docs.google.com/viewer?url=${encodeURIComponent(finalUrl)}&embedded=true`
                 : `${finalUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitW`
               }

@@ -17,6 +17,7 @@ import { AcademyAdminNav } from '@/components/academy/AcademyAdminNav';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { ClassroomFormDialog, SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { LibraryPanel } from '@/components/academy/LibraryPanel';
 import { useAuthStore } from '@/stores';
 
 interface Enrollment { id: string; userId: string; status: string; source: string; amount: number; joinedAt: string; expiresAt?: string | null; receipts?: { url: string; date: string }[] | null; user: UserCard }
@@ -72,7 +73,7 @@ export default function AcademyClassroomDetail() {
     try { await academyApi.admin.deleteClassroom(c.id); toast.success('Aula eliminada'); navigate('/admin/academia/aulas'); } catch (e) { toast.error(errMsg(e)); }
   };
 
-  const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && new Date(s.endsAt) > new Date()).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && s.status !== 'ended' && new Date(s.endsAt) > new Date()).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const past = c.sessions.filter((s) => !upcoming.includes(s));
 
   return (
@@ -114,6 +115,7 @@ export default function AcademyClassroomDetail() {
           <TabsTrigger value="alumnos" className="rounded-xl font-bold">Alumnos ({active.length}){pending.length ? ` · ${pending.length} por aprobar` : ''}</TabsTrigger>
           <TabsTrigger value="staff" className="rounded-xl font-bold">Capacitadores ({c.staff.length})</TabsTrigger>
           <TabsTrigger value="chat" className="rounded-xl font-bold">Chat</TabsTrigger>
+          <TabsTrigger value="materiales" className="rounded-xl font-bold">Materiales</TabsTrigger>
         </TabsList>
 
         <TabsContent value="clases" className="mt-4 space-y-4">
@@ -191,6 +193,10 @@ export default function AcademyClassroomDetail() {
 
         <TabsContent value="chat" className="mt-4">
           <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff canModerate />
+        </TabsContent>
+
+        <TabsContent value="materiales" className="mt-4">
+          <LibraryPanel classroomId={c.id} />
         </TabsContent>
 
         <TabsContent value="staff" className="mt-4">

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, School, UserCog, BadgeDollarSign, CalendarDays, Settings2 } from 'lucide-react';
+import { LayoutDashboard, School, UserCog, BadgeDollarSign, CalendarDays, Settings2, Library } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
@@ -8,6 +8,7 @@ const TABS = [
   { href: '/admin/academia/capacitadores', label: 'Capacitadores', icon: UserCog },
   { href: '/admin/academia/planes', label: 'Planes y membresías', icon: BadgeDollarSign },
   { href: '/admin/academia/calendario', label: 'Calendario', icon: CalendarDays },
+  { href: '/admin/academia/biblioteca', label: 'Biblioteca', icon: Library },
   { href: '/admin/academia/configuracion', label: 'Configuración', icon: Settings2 },
 ];
 

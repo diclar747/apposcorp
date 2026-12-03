@@ -106,6 +106,7 @@ import AulaCatalog from '@/pages/ingenio/aula/AulaCatalog';
 import AulaClassroom from '@/pages/ingenio/aula/AulaClassroom';
 import AulaCalendar from '@/pages/ingenio/aula/AulaCalendar';
 import AulaMembership from '@/pages/ingenio/aula/AulaMembership';
+import AulaLibrary from '@/pages/ingenio/aula/AulaLibrary';
 import AcademicLayout from '@/layouts/AcademicLayout';
 import LiveClassRoom from '@/pages/academy/LiveClassRoom';
 import AcademicDashboard from '@/pages/academic/AcademicDashboard';
@@ -119,6 +120,7 @@ import AdminAcademyStaff from '@/pages/admin/academy/AcademyStaff';
 import AdminAcademyPlans from '@/pages/admin/academy/AcademyPlans';
 import AdminAcademyCalendar from '@/pages/admin/academy/AcademyCalendar';
 import AdminAcademySettings from '@/pages/admin/academy/AcademySettings';
+import AdminAcademyLibrary from '@/pages/admin/academy/AcademyLibrary';
 import IngenioAccountDetail from '@/pages/ingenio/AccountDetail';
 import IngenioReports from '@/pages/ingenio/Reports';
 import IngenioAcademy from '@/pages/ingenio/Academy';
@@ -237,6 +239,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="academia/planes" element={<AdminAcademyPlans />} />
           <Route path="academia/calendario" element={<AdminAcademyCalendar />} />
           <Route path="academia/configuracion" element={<AdminAcademySettings />} />
+          <Route path="academia/biblioteca" element={<AdminAcademyLibrary />} />
           <Route path="campanas" element={<AdminPushNotifications />} />
           <Route path="planes" element={<AdminPlans />} />
           <Route path="planes/suscripciones" element={<AdminSellerSubscriptions />} />
@@ -327,6 +330,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="aula/catalogo" element={<AulaCatalog />} />
           <Route path="aula/calendario" element={<AulaCalendar />} />
           <Route path="aula/membresia" element={<AulaMembership />} />
+          <Route path="aula/biblioteca" element={<AulaLibrary />} />
           <Route path="aula/:id" element={<AulaClassroom />} />
           <Route path="cuentas/:id" element={<IngenioAccountDetail />} />
           <Route path="presupuesto" element={<IngenioBudget />} />

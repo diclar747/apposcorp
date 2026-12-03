@@ -13,6 +13,7 @@ import { AulaNav } from '@/components/academy/AulaNav';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { PayDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { LibraryPanel } from '@/components/academy/LibraryPanel';
 import { useAuthStore } from '@/stores';
 
 type Detail = Classroom & {
@@ -41,8 +42,9 @@ export default function AulaClassroom() {
   const en = c.myEnrollment && c.myEnrollment.status !== 'removed' ? c.myEnrollment : null;
   const paid = c.access === 'purchase' && c.price > 0;
   const sessions = Array.isArray(c.sessions) ? c.sessions : [];
-  const upcoming = sessions.filter((s) => new Date(s.endsAt) > new Date());
-  const past = sessions.filter((s) => new Date(s.endsAt) <= new Date()).reverse();
+  // Una clase finalizada pasa al historial aunque no haya llegado su hora de fin
+  const upcoming = sessions.filter((s) => s.status !== 'ended' && new Date(s.endsAt) > new Date());
+  const past = sessions.filter((s) => !upcoming.includes(s)).reverse();
 
   const join = async () => {
     if (paid && (!en || en.status === 'pending_payment')) { setPayOpen(true); return; }
@@ -110,6 +112,7 @@ export default function AulaClassroom() {
                 <p className="mt-3 text-xs text-slate-500">Vas a recibir un aviso antes de cada clase. La sala en vivo se abre desde acá.</p>
               </Panel>
               <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff={c.myRole !== 'member'} canModerate={c.myRole === 'admin'} />
+              <Panel title="Materiales del aula" icon={Target}><LibraryPanel classroomId={c.id} /></Panel>
               {past.length > 0 && <Panel title="Clases anteriores" icon={Radio}><div className="space-y-2">{past.slice(0, 10).map((s) => <SessionRow key={s.id} session={s} showClassroom={false} />)}</div></Panel>}
             </>
           ) : (
