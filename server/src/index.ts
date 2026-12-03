@@ -91,6 +91,8 @@ app.use(express.json({ limit: '5mb' }));
 const uploadsDir = process.env.NODE_ENV === 'production'
   ? path.join(os.tmpdir(), 'uploads')
   : path.join(process.cwd(), 'server', 'uploads');
+// Los documentos de créditos son personales: nunca públicos (se sirven por /api/credits/documents/file/:nombre)
+app.use('/api/uploads/documents', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
 app.use('/api/uploads', express.static(uploadsDir));
 
 // Health check
@@ -129,7 +131,8 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/suppliers', supplierRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/purchases', purchaseRoutes);
-app.use('/api/courses', courseRoutes);
+// Cursos: la portada (base64) se guarda en media_files y el campo queda con la URL
+app.use('/api/courses', externalizeBodyImages, courseRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/plans', planRoutes);
 app.use('/api/stores', storeRoutes);

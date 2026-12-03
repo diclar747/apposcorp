@@ -136,7 +136,8 @@ router.delete('/segments/:id', requireAdmin, async (req: AuthRequest, res: Respo
 // ─── Contents ───────────────────────────────────────────────────────────────────
 
 // Get contents by stage
-router.get('/contents/:stageId', async (req: AuthRequest, res: Response) => {
+// Contenidos de etapa (pueden traer archivos): solo miembros activos
+router.get('/contents/:stageId', requireAuth, requireActiveSubscription, async (req: AuthRequest, res: Response) => {
     try {
         const contents = await prisma.ingenioContent.findMany({
             where: { stageId: req.params.stageId as string },
@@ -193,11 +194,16 @@ router.delete('/contents/:id', requireAdmin, async (req: AuthRequest, res: Respo
 
 // ─── Materials ──────────────────────────────────────────────────────────────────
 
-// Get all materials
-router.get('/materials', async (req: AuthRequest, res: Response) => {
+// Materiales: solo miembros activos (requireActiveSubscription deja pasar al superadmin).
+// El superadmin ve todos; los miembros, solo los públicos.
+router.get('/materials', requireAuth, requireActiveSubscription, async (req: AuthRequest, res: Response) => {
     try {
         const { stage } = req.query;
-        const where = stage ? { stage: stage as string } : {};
+        const isAdmin = req.user!.roles.includes('superadmin');
+        const where = {
+            ...(stage ? { stage: stage as string } : {}),
+            ...(isAdmin ? {} : { isPublic: true }),
+        };
         const materials = await prisma.ingenioMaterial.findMany({
             where,
             orderBy: { order: 'asc' },
@@ -366,11 +372,8 @@ router.post('/students/register', requireAuth, async (req: AuthRequest, res: Res
             },
         });
 
-        // Update user ingenioAccess
-        await prisma.user.update({
-            where: { id: req.user!.userId },
-            data: { ingenioAccess: true },
-        });
+        // El acceso a Ingenio NO se da acá: solo con pago aprobado (/subscribe, aprobación del admin)
+        // o asignación manual del superadmin. Registrarse como estudiante solo crea el perfil.
 
         res.status(201).json(student);
     } catch (error) {

@@ -3,6 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
+import crypto from 'crypto';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
 import { sendPushToUser } from '../services/pushService.js';
@@ -18,9 +19,9 @@ try { fs.mkdirSync(uploadsDir, { recursive: true }); } catch { /* ignore */ }
 const storage = multer.diskStorage({
   destination: uploadsDir,
   filename: (_req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname) || '.jpg';
-    cb(null, `doc-${uniqueSuffix}${ext}`);
+    // Nombre imposible de adivinar: son documentos personales (cédula, comprobantes)
+    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase().replace(/[^.a-z0-9]/g, '');
+    cb(null, `doc-${crypto.randomUUID()}${ext}`);
   },
 });
 
@@ -464,6 +465,28 @@ router.post('/:id/pay', authenticate, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Pay installment error:', error);
     res.status(500).json({ error: 'Error del servidor' });
+  }
+});
+
+// Archivo de un documento de crédito: solo el dueño del crédito o el superadmin.
+// (Ya no se sirven por /api/uploads: ver index.ts)
+router.get('/documents/file/:filename', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const filename = path.basename(req.params.filename as string);
+    const doc = await prisma.creditDocument.findFirst({
+      where: { url: `/api/uploads/documents/${filename}` },
+      include: { credit: { select: { userId: true } } },
+    });
+    if (!doc) return res.status(404).json({ error: 'Documento no encontrado' });
+    const isAdmin = req.user!.roles.includes('superadmin');
+    if (!isAdmin && doc.credit.userId !== req.user!.userId) return res.status(403).json({ error: 'Acceso denegado' });
+    const filePath = path.join(uploadsDir, filename);
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'El archivo ya no está disponible' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.sendFile(filePath);
+  } catch (error) {
+    console.error('Get credit document error:', error);
+    res.status(500).json({ error: 'Error al obtener el documento' });
   }
 });
 

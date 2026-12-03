@@ -12,18 +12,26 @@ const router = Router();
  * Superadmin ve todo. El resto ve la lista de alumnos vacía y, si no está matriculado, solo las lecciones
  * de vista previa (sin video ni materiales de las demás).
  */
+/** Miembro activo de Ingenio: flag de acceso o suscripción ACTIVE. */
+const hasIngenioAccess = async (userId: string) => {
+  const [subscription, user] = await Promise.all([
+    prisma.ingenioSubscription.findUnique({ where: { userId }, select: { status: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { ingenioAccess: true } }),
+  ]);
+  return subscription?.status === 'ACTIVE' || !!user?.ingenioAccess;
+};
+
 const sanitizeCourseForViewer = async (course: any, req: any) => {
   const viewer = await getOptionalUser(req);
   if (viewer?.roles?.includes('superadmin')) return course;
   // Acceso: matriculado en el curso, o miembro activo de Ingenio (las pantallas de Ingenio le abren todo el contenido)
   let hasAccess = false;
   if (viewer) {
-    const [enrolled, subscription, user] = await Promise.all([
+    const [enrolled, isMember] = await Promise.all([
       prisma.userCourse.findUnique({ where: { userId_courseId: { userId: viewer.userId, courseId: course.id } } }),
-      prisma.ingenioSubscription.findUnique({ where: { userId: viewer.userId }, select: { status: true } }),
-      prisma.user.findUnique({ where: { id: viewer.userId }, select: { ingenioAccess: true } }),
+      hasIngenioAccess(viewer.userId),
     ]);
-    hasAccess = !!enrolled || subscription?.status === 'ACTIVE' || !!user?.ingenioAccess;
+    hasAccess = !!enrolled || isMember;
   }
   return {
     ...course,
@@ -42,11 +50,13 @@ const sanitizeCourseForViewer = async (course: any, req: any) => {
 router.get('/', async (req: any, res) => {
   try {
     const { category, level, search, all } = req.query;
+    const viewer = await getOptionalUser(req);
+    const isAdmin = !!viewer?.roles?.includes('superadmin');
 
     const where: any = {};
 
-    // If not requesting all (admin), only show published
-    if (all !== 'true') {
+    // Solo el superadmin puede pedir también los cursos no publicados
+    if (all !== 'true' || !isAdmin) {
       where.isPublished = true;
     }
 
@@ -90,7 +100,24 @@ router.get('/', async (req: any, res) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(courses);
+    if (isAdmin) return res.json(courses);
+
+    // Resto: cada uno ve solo su propia matrícula, y el contenido de pago (videos y materiales)
+    // únicamente si está matriculado en ese curso o es miembro activo de Ingenio.
+    const isMember = viewer ? await hasIngenioAccess(viewer.userId) : false;
+    res.json(courses.map((course) => {
+      const ownCourses = viewer ? course.userCourses.filter((uc) => uc.userId === viewer.userId) : [];
+      const hasAccess = isMember || ownCourses.length > 0;
+      return {
+        ...course,
+        userCourses: ownCourses,
+        resources: hasAccess ? course.resources : [],
+        modules: course.modules.map((m) => ({
+          ...m,
+          lessons: m.lessons.map((l) => (hasAccess || l.isPreview ? l : { ...l, videoUrl: null, resources: [] })),
+        })),
+      };
+    }));
   } catch (error) {
     console.error('Get courses error:', error);
     res.status(500).json({ error: 'Error del servidor' });

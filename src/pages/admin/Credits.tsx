@@ -18,6 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { AuthImage } from '@/components/shared/AuthImage';
 
 const statusFilters = [
   { value: 'all', label: 'Todos' },
@@ -373,7 +374,7 @@ export default function AdminCredits() {
                         <div key={doc.id} className="space-y-1">
                           <p className="text-xs text-gray-500 font-medium">{docLabels[doc.type] || doc.type}</p>
                           <div className="cursor-pointer rounded-lg border overflow-hidden hover:shadow-md transition-shadow" onClick={() => setViewingImage(doc.url)}>
-                            <img src={doc.url} alt={doc.type} className="w-full h-36 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                            <AuthImage src={doc.url} alt={doc.type} className="w-full h-36 object-cover" />
                           </div>
                         </div>
                       ))}
@@ -448,7 +449,7 @@ export default function AdminCredits() {
       {/* Image Viewer */}
       <Dialog open={!!viewingImage} onOpenChange={(open) => { if (!open) setViewingImage(null); }}>
         <DialogContent className="max-w-3xl p-2">
-          {viewingImage && <img src={viewingImage} alt="Documento" className="w-full h-auto rounded-lg" />}
+          {viewingImage && <AuthImage src={viewingImage} alt="Documento" className="w-full h-auto rounded-lg" />}
         </DialogContent>
       </Dialog>
     </div>

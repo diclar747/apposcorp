@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
-import { sendPushToRole } from '../services/pushService.js';
+import { sendPushToRole, usersWhereForRole } from '../services/pushService.js';
 
 const router = Router();
 
@@ -157,10 +157,8 @@ async function sendCampaignNotifications(campaignId: string) {
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) return;
 
-    const where: any = {};
-    if (campaign.targetRole && campaign.targetRole !== 'all') {
-        where.role = campaign.targetRole;
-    }
+    const where = usersWhereForRole(campaign.targetRole);
+    if (!where) return;
 
     const users = await prisma.user.findMany({
         where,

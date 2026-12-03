@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
+import { usersWhereForRole } from '../services/pushService.js';
 
 const router = Router();
 
@@ -45,9 +46,9 @@ router.post('/broadcast', authenticate, authorize('superadmin'), async (req: Aut
         }
 
         // Determine target users
-        const where: any = {};
-        if (targetRole && targetRole !== 'all') {
-            where.role = targetRole;
+        const where = usersWhereForRole(targetRole);
+        if (!where) {
+            return res.status(400).json({ error: 'Rol de destino inválido' });
         }
 
         const users = await prisma.user.findMany({

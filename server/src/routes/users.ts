@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { UserRole } from '@prisma/client';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest, invalidateUserActiveCache } from '../middleware/auth.js';
 import { createUserAccount, sanitizeRoles, validatePassword, ALL_ROLES, EMAIL_REGEX } from '../services/userService.js';
@@ -405,7 +406,18 @@ router.patch('/:id/status', authenticate, authorize('superadmin'), async (req, r
 router.put('/:id', authenticate, authorize('superadmin'), async (req, res) => {
   try {
     const id = req.params.id as string;
-    const { firstName, lastName, email, phone, roles, password } = req.body;
+    const { firstName, lastName, email, phone, password } = req.body;
+
+    // Roles: solo valores válidos, al menos uno, y el superadmin no puede quitarse su propio rol
+    let roles: UserRole[] | undefined;
+    if (req.body.roles !== undefined) {
+      const clean = sanitizeRoles(req.body.roles, ALL_ROLES);
+      if (!clean) return res.status(400).json({ error: 'Roles inválidos' });
+      if (id === (req as AuthRequest).user!.userId && !clean.includes('superadmin')) {
+        return res.status(400).json({ error: 'No podés quitarte tu propio rol de administrador' });
+      }
+      roles = clean;
+    }
 
     const updateData: any = {
       firstName,
@@ -574,6 +586,8 @@ router.patch('/:id/ingenio', authenticate, authorize('superadmin'), async (req, 
         await tx.ingenioStudent.deleteMany({ where: { userId: id } });
       }
     });
+    // Los roles cambiaron: que el próximo request ya los vea (si no, tarda hasta 30 s)
+    invalidateUserActiveCache(id);
 
     res.json({ success: true });
   } catch (error) {

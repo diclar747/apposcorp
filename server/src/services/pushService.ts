@@ -88,11 +88,21 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
   );
 }
 
+const TARGET_ROLES = ['client', 'seller', 'superadmin', 'ingenio', 'academic'];
+
+/**
+ * Filtro de usuarios por rol para envíos masivos. Los roles están en `roles` (lista), no en `role`.
+ * 'all' o vacío = todos; un rol desconocido = nadie (null), así un error no termina enviando a todos.
+ */
+export function usersWhereForRole(role: string | null | undefined): { roles?: { has: any } } | null {
+  if (!role || role === 'all') return {};
+  if (!TARGET_ROLES.includes(role)) return null;
+  return { roles: { has: role as any } };
+}
+
 export async function sendPushToRole(role: string | null, payload: PushPayload) {
-  const where: any = {};
-  if (role && role !== 'all') {
-    where.role = role;
-  }
+  const where = usersWhereForRole(role);
+  if (!where) return;
   const users = await prisma.user.findMany({
     where,
     select: { id: true },
