@@ -117,6 +117,7 @@ export const joinSession = async ({ sessionId, user, role, canHost }: JoinInput)
     update: { leftAt: null, lastJoinAt: new Date(), connections: { increment: 1 } },
     create: { sessionId: session.id, userId: user.userId, role: role === 'member' ? 'student' : 'staff' },
   });
+  await updatePeak(session.id).catch(() => {});
 
   return {
     token: await at.toJwt(),
@@ -125,6 +126,12 @@ export const joinSession = async ({ sessionId, user, role, canHost }: JoinInput)
     maxLive: max,
     session: { id: session.id, title: session.title, startsAt: session.startsAt, endsAt: session.endsAt, classroomId: session.classroomId, classroomName: session.classroom.name },
   };
+};
+
+/** Guarda el pico de personas conectadas a la vez (para el historial de la clase). */
+export const updatePeak = async (sessionId: string) => {
+  const present = await prisma.sessionAttendance.count({ where: { sessionId, leftAt: null } });
+  await prisma.classSession.updateMany({ where: { id: sessionId, peakLive: { lt: present } }, data: { peakLive: present } });
 };
 
 /** Registra salida y suma minutos (idempotente: solo si estaba conectado). */
@@ -180,6 +187,7 @@ export const receiveWebhook = async (rawBody: string, auth: string | undefined) 
       update: {},
       create: { sessionId: session.id, userId: identity },
     });
+    await updatePeak(session.id).catch(() => {});
   } else if (event.event === 'participant_left' && identity) {
     await markLeft(session.id, identity);
   } else if (event.event === 'room_finished' && session.status === 'live') {

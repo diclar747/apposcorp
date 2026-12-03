@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, CalendarClock, Users, Radio } from 'lucide-react';
+import { ArrowLeft, Plus, CalendarClock, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { academyApi } from '@/lib/api';
 import { CLASSROOM_ROLE_LABEL, ENROLLMENT_STATUS, MODALITY_LABEL, formatDate, fullName, type ClassSession, type Classroom, type UserCard } from '@/lib/academy';
@@ -10,6 +10,7 @@ import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPi
 import { SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
+import { SessionHistory } from '@/components/academy/SessionHistory';
 import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
 import { useAccessWatch } from '@/hooks/useAccessRequests';
@@ -40,7 +41,6 @@ export default function AcademicClassroomDetail() {
   if (!c) return <div className="p-8 text-slate-500 animate-pulse">Cargando aula...</div>;
 
   const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && s.status !== 'ended' && new Date(s.endsAt).getTime() > now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const past = c.sessions.filter((s) => !upcoming.includes(s));
   const students = (c.enrollments ?? []).filter((e) => e.status === 'active');
   const waiting = (c.enrollments ?? []).filter((e) => e.status === 'waitlist');
   const requested = (c.enrollments ?? []).filter((e) => e.status === 'requested');
@@ -114,11 +114,7 @@ export default function AcademicClassroomDetail() {
             )}
             <p className="mt-3 text-xs text-slate-500">Podés abrir la sala desde 30 minutos antes. Los alumnos reciben un aviso 30 minutos antes y cuando la abrís.</p>
           </Panel>
-          {past.length > 0 && (
-            <Panel title="Historial" icon={Radio}>
-              <div className="space-y-2">{past.map((s) => <SessionRow key={s.id} session={s} showClassroom={false} action={<span className="text-[11px] text-slate-500">{s._count?.attendances ?? 0} asistentes</span>} />)}</div>
-            </Panel>
-          )}
+          <SessionHistory classroomId={c.id} classroomName={c.name} onChanged={load} />
         </TabsContent>
 
         {c.can.viewStudents && (

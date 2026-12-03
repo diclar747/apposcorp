@@ -1495,6 +1495,7 @@ model ClassSession {
   roomName            String              @unique
   startedAt           DateTime?
   endedAt             DateTime?
+  peakLive            Int                 @default(0) // máximo de personas conectadas a la vez
   reminderSentAt      DateTime?
   startReminderSentAt DateTime?
   createdAt           DateTime            @default(now())

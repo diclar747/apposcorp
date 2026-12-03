@@ -716,6 +716,13 @@ export const academyApi = {
     reports: () => fetchWithAuth('/academy/chat/reports'),
     resolveReport: (id: string, action: 'hide' | 'dismiss') => fetchWithAuth(`/academy/chat/reports/${id}`, json('PATCH', { action })),
   },
+  // Historial de clases del aula (admin y equipo): filtros, páginas de 15, reporte por clase y eliminar
+  sessions: {
+    history: (classroomId: string, params: { status?: string; q?: string; from?: string; to?: string; page?: number; pageSize?: number; export?: boolean }) =>
+      fetchWithAuth(`/academy/sessions/classroom/${classroomId}${qs({ ...params, page: params.page ? String(params.page) : undefined, pageSize: params.pageSize ? String(params.pageSize) : undefined, export: params.export ? '1' : undefined })}`),
+    report: (id: string) => fetchWithAuth(`/academy/sessions/${id}/report`),
+    remove: (id: string) => fetchWithAuth(`/academy/sessions/${id}`, json('DELETE')),
+  },
   // Pedidos para entrar con el enlace (admin o capacitador con permiso; también desde la clase en vivo)
   requests: {
     list: (classroomId: string) => fetchWithAuth(`/academy/classrooms/${classroomId}/requests`),

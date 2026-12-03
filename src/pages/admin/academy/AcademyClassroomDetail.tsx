@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Plus, Trash2, UserPlus, Users, Radio, CalendarClock, Check, X, Receipt, Search, Loader2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, Trash2, UserPlus, Users, CalendarClock, Check, X, Receipt, Search, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { academyApi } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
@@ -18,6 +18,7 @@ import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPi
 import { ClassroomFormDialog, SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
+import { SessionHistory } from '@/components/academy/SessionHistory';
 import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
 import { useAccessWatch } from '@/hooks/useAccessRequests';
@@ -79,7 +80,6 @@ export default function AcademyClassroomDetail() {
   };
 
   const upcoming = c.sessions.filter((s) => s.status !== 'cancelled' && s.status !== 'ended' && new Date(s.endsAt) > new Date()).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const past = c.sessions.filter((s) => !upcoming.includes(s));
 
   return (
     <div className="space-y-5">
@@ -148,11 +148,7 @@ export default function AcademyClassroomDetail() {
               </div>
             )}
           </Panel>
-          {past.length > 0 && (
-            <Panel title="Historial" icon={Radio}>
-              <div className="space-y-2">{past.map((s) => <SessionRow key={s.id} session={s} showClassroom={false} action={<span className="text-[11px] text-slate-500">{s._count?.attendances ?? 0} asistentes</span>} />)}</div>
-            </Panel>
-          )}
+          <SessionHistory classroomId={c.id} classroomName={c.name} onChanged={load} />
         </TabsContent>
 
         <TabsContent value="alumnos" className="mt-4 space-y-4">

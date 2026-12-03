@@ -561,6 +561,8 @@ const STATEMENTS: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS "message_reactions_messageId_userId_emoji_key" ON "message_reactions"("messageId", "userId", "emoji")`,
   addForeignKey('message_reactions_messageId_fkey', 'message_reactions', `FOREIGN KEY ("messageId") REFERENCES "classroom_messages"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('message_reactions_userId_fkey', 'message_reactions', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  // Academia: pico de personas conectadas a la vez en cada clase en vivo (historial)
+  `ALTER TABLE "class_sessions" ADD COLUMN IF NOT EXISTS "peakLive" INTEGER NOT NULL DEFAULT 0`,
 ];
 
 // Red de seguridad: si alguien agrega acá una sentencia destructiva, no se ejecuta.
