@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { AulaNav } from '@/components/academy/AulaNav';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { PayDialog } from '@/components/academy/AcademyDialogs';
+import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { useAuthStore } from '@/stores';
 
 type Detail = Classroom & {
   staff: { role: string; user: UserCard }[];
@@ -23,6 +25,7 @@ type Detail = Classroom & {
 export default function AulaClassroom() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [c, setC] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -106,6 +109,7 @@ export default function AulaClassroom() {
                 )}
                 <p className="mt-3 text-xs text-slate-500">Vas a recibir un aviso antes de cada clase. La sala en vivo se abre desde acá.</p>
               </Panel>
+              <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff={c.myRole !== 'member'} canModerate={c.myRole === 'admin'} />
               {past.length > 0 && <Panel title="Clases anteriores" icon={Radio}><div className="space-y-2">{past.slice(0, 10).map((s) => <SessionRow key={s.id} session={s} showClassroom={false} />)}</div></Panel>}
             </>
           ) : (

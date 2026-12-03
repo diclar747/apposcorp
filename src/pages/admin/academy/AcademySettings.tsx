@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Settings2, History, Loader2 } from 'lucide-react';
+import { Settings2, History, Loader2, Flag } from 'lucide-react';
 import { toast } from 'sonner';
 import { academyApi } from '@/lib/api';
 import { formatDateTime, fullName, type UserCard } from '@/lib/academy';
@@ -79,6 +79,8 @@ export default function AcademySettings() {
         </Button>
       </Panel>
 
+      <ReportsPanel />
+
       <Panel title="Auditoría" icon={History}>
         {audit.length === 0 ? <p className="text-sm text-slate-500">Sin movimientos todavía.</p> : (
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
@@ -92,5 +94,36 @@ export default function AcademySettings() {
         )}
       </Panel>
     </div>
+  );
+}
+
+interface Report { id: string; reason: string; createdAt: string; reporter: UserCard; message: { id: string; body: string; channel: string; user: UserCard; classroom: { id: string; name: string } } }
+
+/** Mensajes del chat reportados por los alumnos: ocultar o descartar. */
+function ReportsPanel() {
+  const [rows, setRows] = useState<Report[] | null>(null);
+  const load = () => academyApi.chat.reports().then(setRows).catch(() => setRows([]));
+  useEffect(() => { load(); }, []);
+  const act = async (r: Report, action: 'hide' | 'dismiss') => {
+    try { await academyApi.chat.resolveReport(r.id, action); toast.success(action === 'hide' ? 'Mensaje ocultado' : 'Reporte descartado'); load(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Error'); }
+  };
+  return (
+    <Panel title={`Moderación del chat${rows?.length ? ` (${rows.length})` : ''}`} icon={Flag}>
+      {!rows || rows.length === 0 ? <p className="text-sm text-slate-500">No hay mensajes reportados.</p> : (
+        <ul className="space-y-2">
+          {rows.map((r) => (
+            <li key={r.id} className="space-y-2 rounded-2xl bg-rose-50 p-3 text-sm dark:bg-rose-500/10">
+              <p className="text-xs text-slate-500">{r.message.classroom.name} · reportado por {fullName(r.reporter)} · {formatDateTime(r.createdAt)}</p>
+              <p><b>{fullName(r.message.user)}:</b> {r.message.body || '(imagen)'}</p>
+              <p className="text-xs text-rose-700 dark:text-rose-300">Motivo: {r.reason}</p>
+              <div className="flex gap-2">
+                <Button size="sm" className="rounded-xl bg-rose-600 hover:bg-rose-700" onClick={() => act(r, 'hide')}>Ocultar mensaje</Button>
+                <Button size="sm" variant="outline" className="rounded-xl" onClick={() => act(r, 'dismiss')}>Descartar</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

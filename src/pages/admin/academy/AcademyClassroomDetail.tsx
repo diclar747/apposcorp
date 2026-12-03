@@ -16,6 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AcademyAdminNav } from '@/components/academy/AcademyAdminNav';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { ClassroomFormDialog, SessionFormDialog } from '@/components/academy/AcademyDialogs';
+import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { useAuthStore } from '@/stores';
 
 interface Enrollment { id: string; userId: string; status: string; source: string; amount: number; joinedAt: string; expiresAt?: string | null; receipts?: { url: string; date: string }[] | null; user: UserCard }
 interface StaffLink { id: string; userId: string; role: string; user: UserCard }
@@ -26,6 +28,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Error');
 export default function AcademyClassroomDetail() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [c, setC] = useState<Detail | null>(null);
   const [maxLive, setMaxLive] = useState(10);
   const [editOpen, setEditOpen] = useState(false);
@@ -110,6 +113,7 @@ export default function AcademyClassroomDetail() {
           <TabsTrigger value="clases" className="rounded-xl font-bold">Clases ({upcoming.length})</TabsTrigger>
           <TabsTrigger value="alumnos" className="rounded-xl font-bold">Alumnos ({active.length}){pending.length ? ` · ${pending.length} por aprobar` : ''}</TabsTrigger>
           <TabsTrigger value="staff" className="rounded-xl font-bold">Capacitadores ({c.staff.length})</TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-xl font-bold">Chat</TabsTrigger>
         </TabsList>
 
         <TabsContent value="clases" className="mt-4 space-y-4">
@@ -183,6 +187,10 @@ export default function AcademyClassroomDetail() {
               </ul>
             </Panel>
           )}
+        </TabsContent>
+
+        <TabsContent value="chat" className="mt-4">
+          <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff canModerate />
         </TabsContent>
 
         <TabsContent value="staff" className="mt-4">

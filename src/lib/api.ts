@@ -685,6 +685,18 @@ export const academyApi = {
     updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('PUT', data)),
     cancelSession: (id: string) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('DELETE')),
   },
+  chat: {
+    messages: (classroomId: string, channel: string, before?: string) => fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages${qs({ channel, before })}`),
+    send: (classroomId: string, data: { channel: string; body: string; image?: string | null; replyToId?: string | null }) =>
+      fetchWithAuth(`/academy/chat/classrooms/${classroomId}/messages`, json('POST', data)),
+    edit: (id: string, body: string) => fetchWithAuth(`/academy/chat/messages/${id}`, json('PATCH', { body })),
+    remove: (id: string) => fetchWithAuth(`/academy/chat/messages/${id}`, json('DELETE')),
+    pin: (id: string) => fetchWithAuth(`/academy/chat/messages/${id}/pin`, json('POST', {})),
+    answered: (id: string) => fetchWithAuth(`/academy/chat/messages/${id}/answered`, json('POST', {})),
+    report: (id: string, reason: string) => fetchWithAuth(`/academy/chat/messages/${id}/report`, json('POST', { reason })),
+    reports: () => fetchWithAuth('/academy/chat/reports'),
+    resolveReport: (id: string, action: 'hide' | 'dismiss') => fetchWithAuth(`/academy/chat/reports/${id}`, json('PATCH', { action })),
+  },
   live: {
     status: () => fetchWithAuth('/academy/live/status'),
     join: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/join`, json('POST', {})),

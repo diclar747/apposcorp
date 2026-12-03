@@ -474,6 +474,70 @@ const STATEMENTS: string[] = [
   addForeignKey('session_attendances_sessionId_fkey', 'session_attendances', `FOREIGN KEY ("sessionId") REFERENCES "class_sessions"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('session_attendances_userId_fkey', 'session_attendances', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('academy_audit_logs_actorId_fkey', 'academy_audit_logs', `FOREIGN KEY ("actorId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE`),
+  // Academia: chat del aula, reportes de mensajes y biblioteca (almacenamiento propio)
+  `CREATE TABLE IF NOT EXISTS "classroom_messages" (
+      "id" TEXT NOT NULL,
+      "classroomId" TEXT NOT NULL,
+      "userId" TEXT NOT NULL,
+      "channel" TEXT NOT NULL DEFAULT 'general',
+      "body" TEXT NOT NULL,
+      "imageUrl" TEXT,
+      "resourceId" TEXT,
+      "replyToId" TEXT,
+      "isPinned" BOOLEAN NOT NULL DEFAULT false,
+      "isAnswered" BOOLEAN NOT NULL DEFAULT false,
+      "editedAt" TIMESTAMP(3),
+      "deletedAt" TIMESTAMP(3),
+      "deletedById" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+      CONSTRAINT "classroom_messages_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "message_reports" (
+      "id" TEXT NOT NULL,
+      "messageId" TEXT NOT NULL,
+      "reporterId" TEXT NOT NULL,
+      "reason" TEXT NOT NULL,
+      "status" TEXT NOT NULL DEFAULT 'open',
+      "resolvedById" TEXT,
+      "resolvedAt" TIMESTAMP(3),
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+      CONSTRAINT "message_reports_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE TABLE IF NOT EXISTS "library_resources" (
+      "id" TEXT NOT NULL,
+      "classroomId" TEXT,
+      "folder" TEXT NOT NULL DEFAULT 'General',
+      "title" TEXT NOT NULL,
+      "description" TEXT,
+      "kind" TEXT NOT NULL DEFAULT 'document',
+      "storageKey" TEXT,
+      "url" TEXT,
+      "mimeType" TEXT,
+      "size" INTEGER NOT NULL DEFAULT 0,
+      "version" INTEGER NOT NULL DEFAULT 1,
+      "authorId" TEXT NOT NULL,
+      "visibility" TEXT NOT NULL DEFAULT 'members',
+      "downloadable" BOOLEAN NOT NULL DEFAULT true,
+      "views" INTEGER NOT NULL DEFAULT 0,
+      "downloads" INTEGER NOT NULL DEFAULT 0,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL,
+      "deletedAt" TIMESTAMP(3),
+  
+      CONSTRAINT "library_resources_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE INDEX IF NOT EXISTS "classroom_messages_classroomId_channel_createdAt_idx" ON "classroom_messages"("classroomId", "channel", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "message_reports_status_idx" ON "message_reports"("status")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "message_reports_messageId_reporterId_key" ON "message_reports"("messageId", "reporterId")`,
+  `CREATE INDEX IF NOT EXISTS "library_resources_classroomId_folder_idx" ON "library_resources"("classroomId", "folder")`,
+  addForeignKey('classroom_messages_classroomId_fkey', 'classroom_messages', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('classroom_messages_userId_fkey', 'classroom_messages', `FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('message_reports_messageId_fkey', 'message_reports', `FOREIGN KEY ("messageId") REFERENCES "classroom_messages"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('message_reports_reporterId_fkey', 'message_reports', `FOREIGN KEY ("reporterId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('library_resources_classroomId_fkey', 'library_resources', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  addForeignKey('library_resources_authorId_fkey', 'library_resources', `FOREIGN KEY ("authorId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
 ];
 
 // Red de seguridad: si alguien agrega acá una sentencia destructiva, no se ejecuta.

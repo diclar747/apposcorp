@@ -1,7 +1,7 @@
 import { AccessToken, RoomServiceClient, TrackType, WebhookReceiver, type ParticipantInfo } from 'livekit-server-sdk';
 import { prisma } from '../utils/prisma.js';
 import { sendPushToUsers } from './pushService.js';
-import { AcademyError, auditAcademy, getAcademySettings, getClassroomRole } from './academyService.js';
+import { AcademyError, accessibleMemberIds, auditAcademy, getAcademySettings } from './academyService.js';
 
 // Clases en vivo con el servidor de video PROPIO de OSCORP (LiveKit de código abierto, autoalojado).
 // Nada de servicios externos: el servidor de video corre en nuestro host y solo él ve el audio/video.
@@ -192,13 +192,7 @@ export const receiveWebhook = async (rawBody: string, auth: string | undefined) 
 /** Alumnos con acceso vigente al aula de la clase (los de membresía vencida no reciben avisos de clase). */
 const memberIdsOf = async (sessionId: string) => {
   const s = await prisma.classSession.findUnique({ where: { id: sessionId }, select: { classroomId: true } });
-  if (!s) return [];
-  const rows = await prisma.classroomEnrollment.findMany({ where: { classroomId: s.classroomId, status: 'active' }, select: { userId: true } });
-  const ids: string[] = [];
-  for (const r of rows) {
-    if (await getClassroomRole({ userId: r.userId, roles: [] }, s.classroomId)) ids.push(r.userId);
-  }
-  return ids;
+  return s ? accessibleMemberIds(s.classroomId) : [];
 };
 
 const notifySessionMembers = async (sessionId: string, title: string, body: string) => {

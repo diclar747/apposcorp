@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { SessionFormDialog } from '@/components/academy/AcademyDialogs';
+import { ClassroomChat } from '@/components/academy/ClassroomChat';
+import { useAuthStore } from '@/stores';
 
 type Detail = Classroom & {
   staff: { userId: string; role: string; user: UserCard }[];
@@ -19,6 +21,7 @@ type Detail = Classroom & {
 
 export default function AcademicClassroomDetail() {
   const { id = '' } = useParams();
+  const { user } = useAuthStore();
   const [c, setC] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [sessionOpen, setSessionOpen] = useState(false);
@@ -60,6 +63,7 @@ export default function AcademicClassroomDetail() {
       <Tabs defaultValue="clases">
         <TabsList className="rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">
           <TabsTrigger value="clases" className="rounded-xl font-bold">Clases</TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-xl font-bold">Chat</TabsTrigger>
           {c.can.viewStudents && <TabsTrigger value="alumnos" className="rounded-xl font-bold">Participantes ({students.length})</TabsTrigger>}
           <TabsTrigger value="equipo" className="rounded-xl font-bold">Equipo</TabsTrigger>
         </TabsList>
@@ -111,6 +115,10 @@ export default function AcademicClassroomDetail() {
             )}
           </TabsContent>
         )}
+
+        <TabsContent value="chat" className="mt-4">
+          <ClassroomChat classroomId={c.id} myId={user?.id ?? ''} isStaff canModerate={c.can.moderate} />
+        </TabsContent>
 
         <TabsContent value="equipo" className="mt-4">
           <Panel title="Equipo del aula" icon={Users}>

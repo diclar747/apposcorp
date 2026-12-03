@@ -19,6 +19,7 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
         secure: false,
+        ws: true, // chat del aula (socket.io en /api/socket.io)
       },
     },
   },

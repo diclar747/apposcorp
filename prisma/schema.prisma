@@ -65,6 +65,9 @@ model User {
   hostedSessions           ClassSession[]        @relation("SessionHost")
   sessionAttendances       SessionAttendance[]
   academyAuditLogs         AcademyAuditLog[]     @relation("AcademyAuditActor")
+  classroomMessages        ClassroomMessage[]
+  messageReports           MessageReport[]
+  libraryResources         LibraryResource[]
 
   @@map("users")
 }
@@ -1435,6 +1438,8 @@ model Classroom {
   enrollments         ClassroomEnrollment[]
   staff               ClassroomStaff[]
   sessions            ClassSession[]
+  messages            ClassroomMessage[]
+  resources           LibraryResource[]
 
   @@map("classrooms")
 }
@@ -1529,4 +1534,73 @@ model AcademyAuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("academy_audit_logs")
+}
+
+// Chat permanente del aula (distinto del chat de la videollamada, que no se guarda).
+model ClassroomMessage {
+  id          String             @id @default(uuid())
+  classroomId String
+  userId      String
+  channel     String             @default("general") // general | questions | announcements
+  body        String
+  imageUrl    String?
+  resourceId  String?
+  replyToId   String?
+  isPinned    Boolean            @default(false)
+  isAnswered  Boolean            @default(false)
+  editedAt    DateTime?
+  deletedAt   DateTime?
+  deletedById String?
+  createdAt   DateTime           @default(now())
+  classroom   Classroom          @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports     MessageReport[]
+
+  @@index([classroomId, channel, createdAt])
+  @@map("classroom_messages")
+}
+
+model MessageReport {
+  id           String           @id @default(uuid())
+  messageId    String
+  reporterId   String
+  reason       String
+  status       String           @default("open") // open | hidden | dismissed
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  message      ClassroomMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter     User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, reporterId])
+  @@index([status])
+  @@map("message_reports")
+}
+
+// Biblioteca: archivos en el almacenamiento propio (MinIO) o enlaces. classroomId null = biblioteca general de la Academia.
+model LibraryResource {
+  id           String     @id @default(uuid())
+  classroomId  String?
+  folder       String     @default("General")
+  title        String
+  description  String?
+  kind         String     @default("document") // document | video | audio | image | package | link | activity
+  storageKey   String?
+  url          String?
+  mimeType     String?
+  size         Int        @default(0)
+  version      Int        @default(1)
+  authorId     String
+  visibility   String     @default("members") // members | staff
+  downloadable Boolean    @default(true)
+  views        Int        @default(0)
+  downloads    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+  classroom    Classroom? @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([classroomId, folder])
+  @@map("library_resources")
 }

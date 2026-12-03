@@ -20,6 +20,7 @@ import academyAdminRoutes from './routes/academyAdmin.js';
 import academyStaffRoutes from './routes/academyStaff.js';
 import academyRoutes from './routes/academy.js';
 import academyLiveRoutes from './routes/academyLive.js';
+import academyChatRoutes from './routes/academyChat.js';
 import settingsRoutes from './routes/settings.js';
 import supplierRoutes from './routes/suppliers.js';
 import customerRoutes from './routes/customers.js';
@@ -48,6 +49,8 @@ import { ensureSchema } from './utils/ensureSchema.js';
 import { ensureTrialSetting, startTrialScheduler } from './services/trialService.js';
 import { ensureAcademySettings, startAcademyScheduler } from './services/academyService.js';
 import { startSessionScheduler } from './services/liveService.js';
+import { initRealtime } from './services/realtime.js';
+import http from 'http';
 import { externalizeBodyImages, migrateInlineImages } from './services/mediaStore.js';
 import { prisma } from './utils/prisma.js';
 import webpush from 'web-push';
@@ -137,6 +140,7 @@ app.use('/api/finance-accounts', financeAccountRoutes);
 app.use('/api/academy/admin', externalizeBodyImages, academyAdminRoutes);
 app.use('/api/academy/staff', academyStaffRoutes);
 app.use('/api/academy/live', academyLiveRoutes);
+app.use('/api/academy/chat', academyChatRoutes);
 app.use('/api/academy', academyRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/suppliers', supplierRoutes);
@@ -429,11 +433,15 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
+// Servidor HTTP propio para compartirlo con el tiempo real (chat del aula)
+const httpServer = http.createServer(app);
+initRealtime(httpServer);
+
 // Siempre escuchar (tanto en desarrollo como en producción en el VPS).
 // Antes, se crea en la base lo que falte para esta versión (solo agrega; ver utils/ensureSchema.ts).
 ensureSchema()
   .catch((e) => console.error('[esquema] error al verificar la base:', e))
-  .finally(() => app.listen(PORT, () => {
+  .finally(() => httpServer.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
   // Afiliados: claves de configuración por defecto, slugs viejos de productos y tiendas, liberación de comisiones
   ensureAffiliateSettings()

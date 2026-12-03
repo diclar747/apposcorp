@@ -375,3 +375,13 @@ export const sessionInput = (body: any, partial = false) => {
 export const newRoomName = () => `aula-${crypto.randomBytes(9).toString('hex')}`;
 
 export const userCard = { select: { id: true, firstName: true, lastName: true, email: true, avatar: true } } as const;
+
+/** Alumnos inscriptos con acceso vigente al aula (para avisos: no se avisa a quien no puede entrar). */
+export const accessibleMemberIds = async (classroomId: string) => {
+  const rows = await prisma.classroomEnrollment.findMany({ where: { classroomId, status: 'active' }, select: { userId: true } });
+  const ids: string[] = [];
+  for (const r of rows) {
+    if (await getClassroomRole({ userId: r.userId, roles: [] }, classroomId)) ids.push(r.userId);
+  }
+  return ids;
+};

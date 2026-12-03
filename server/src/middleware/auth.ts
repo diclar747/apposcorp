@@ -12,7 +12,7 @@ export interface AuthRequest extends Request {
 const ACTIVE_CACHE_MS = 30_000;
 const activeCache = new Map<string, { active: boolean; roles: string[]; at: number }>();
 
-const getUserState = async (userId: string) => {
+export const getUserState = async (userId: string) => {
   const cached = activeCache.get(userId);
   if (cached && Date.now() - cached.at < ACTIVE_CACHE_MS) return cached;
 
