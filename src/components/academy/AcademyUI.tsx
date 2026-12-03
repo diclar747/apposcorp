@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { CalendarClock, GraduationCap, Radio, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TONE_CLASS, formatDay, formatTime, fullName, relativeFromNow, SESSION_STATUS, type ClassSession, type Tone } from '@/lib/academy';
@@ -155,5 +156,31 @@ export function ProgressRing({ value, size = 72, label }: { value: number; size?
         {label && <span className="text-[9px] uppercase tracking-wider opacity-70">{label}</span>}
       </div>
     </div>
+  );
+}
+
+/**
+ * Botón de la clase en vivo. Docente/admin: "Iniciar clase" desde 30 min antes hasta 2 h después del fin.
+ * Alumno: "Entrar en vivo" solo cuando el docente ya la abrió.
+ */
+export function LiveJoinButton({ session, asHost = false, size = 'sm' }: { session: ClassSession; asHost?: boolean; size?: 'sm' | 'lg' }) {
+  const [now] = useState(() => Date.now());
+  const start = new Date(session.startsAt).getTime();
+  const end = new Date(session.endsAt).getTime();
+  const live = session.status === 'live';
+  const canStart = asHost && session.status === 'scheduled' && now >= start - 30 * 60 * 1000 && now <= end + 2 * 60 * 60 * 1000;
+  if (!live && !canStart) return null;
+  return (
+    <Link
+      to={`/vivo/${session.id}`}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-xl font-black text-white shadow-lg transition',
+        live ? 'bg-red-600 shadow-red-600/30 hover:bg-red-500' : 'bg-[#0b1b3a] hover:bg-[#122a55]',
+        size === 'lg' ? 'h-11 px-5 text-sm' : 'h-8 px-3 text-xs',
+      )}
+    >
+      <Radio className={cn('h-4 w-4', live && 'animate-pulse')} />
+      {live ? (asHost ? 'Volver a la sala' : 'Entrar en vivo') : 'Iniciar clase'}
+    </Link>
   );
 }

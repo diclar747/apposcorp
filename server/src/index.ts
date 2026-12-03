@@ -19,6 +19,7 @@ import financeAccountRoutes from './routes/financeAccounts.js';
 import academyAdminRoutes from './routes/academyAdmin.js';
 import academyStaffRoutes from './routes/academyStaff.js';
 import academyRoutes from './routes/academy.js';
+import academyLiveRoutes from './routes/academyLive.js';
 import settingsRoutes from './routes/settings.js';
 import supplierRoutes from './routes/suppliers.js';
 import customerRoutes from './routes/customers.js';
@@ -46,6 +47,7 @@ import { renderSharePreview } from './services/sharePreview.js';
 import { ensureSchema } from './utils/ensureSchema.js';
 import { ensureTrialSetting, startTrialScheduler } from './services/trialService.js';
 import { ensureAcademySettings, startAcademyScheduler } from './services/academyService.js';
+import { startSessionScheduler } from './services/liveService.js';
 import { externalizeBodyImages, migrateInlineImages } from './services/mediaStore.js';
 import { prisma } from './utils/prisma.js';
 import webpush from 'web-push';
@@ -134,6 +136,7 @@ app.use('/api/finance-accounts', financeAccountRoutes);
 // Academia Digital (Ingenio Millonario): admin, capacitadores y alumnos. Portadas de aulas → media_files
 app.use('/api/academy/admin', externalizeBodyImages, academyAdminRoutes);
 app.use('/api/academy/staff', academyStaffRoutes);
+app.use('/api/academy/live', academyLiveRoutes);
 app.use('/api/academy', academyRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/suppliers', supplierRoutes);
@@ -448,6 +451,8 @@ ensureSchema()
   // Academia: claves de configuración y vencimiento/recordatorios de membresías cada hora
   ensureAcademySettings().catch((e) => console.error('[academia] configuración:', e));
   startAcademyScheduler();
+  // Clases en vivo: aviso 30 min antes y cierre de salas olvidadas, cada 5 min
+  startSessionScheduler();
   console.log(`📡 API disponible en http://localhost:${PORT}/api`);
   if (process.env.NODE_ENV === 'production') {
     console.log(`🌐 Frontend servido desde /dist`);

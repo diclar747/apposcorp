@@ -429,12 +429,14 @@ const STATEMENTS: string[] = [
       "userId" TEXT NOT NULL,
       "role" TEXT NOT NULL DEFAULT 'student',
       "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "lastJoinAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "leftAt" TIMESTAMP(3),
       "durationSec" INTEGER NOT NULL DEFAULT 0,
       "connections" INTEGER NOT NULL DEFAULT 1,
   
       CONSTRAINT "session_attendances_pkey" PRIMARY KEY ("id")
   )`,
+  `ALTER TABLE "session_attendances" ADD COLUMN IF NOT EXISTS "lastJoinAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP`,
   `CREATE TABLE IF NOT EXISTS "academy_audit_logs" (
       "id" TEXT NOT NULL,
       "actorId" TEXT,

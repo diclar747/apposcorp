@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AcademyAdminNav } from '@/components/academy/AcademyAdminNav';
-import { ClassroomCover, EmptyState, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
+import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { ClassroomFormDialog, SessionFormDialog } from '@/components/academy/AcademyDialogs';
 
 interface Enrollment { id: string; userId: string; status: string; source: string; amount: number; joinedAt: string; expiresAt?: string | null; receipts?: { url: string; date: string }[] | null; user: UserCard }
@@ -117,12 +117,15 @@ export default function AcademyClassroomDetail() {
             {upcoming.length === 0 ? <p className="text-sm text-slate-500">No hay clases programadas.</p> : (
               <div className="space-y-2">
                 {upcoming.map((s) => (
-                  <SessionRow key={s.id} session={s} showClassroom={false} action={s.status === 'scheduled' ? (
-                    <span className="flex gap-1">
+                  <SessionRow key={s.id} session={s} showClassroom={false} action={(
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      <LiveJoinButton session={s} asHost />
+                      {s.status === 'scheduled' && <>
                       <button className="text-xs font-bold text-slate-500 hover:text-amber-600" onClick={() => { setEditingSession(s); setSessionOpen(true); }}>Editar</button>
                       <button className="text-xs font-bold text-rose-500" onClick={() => cancelSession(s)}>Cancelar</button>
+                      </>}
                     </span>
-                  ) : undefined} />
+                  )} />
                 ))}
               </div>
             )}

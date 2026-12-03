@@ -10,7 +10,7 @@ import {
 } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
 import { AulaNav } from '@/components/academy/AulaNav';
-import { ClassroomCover, EmptyState, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
+import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { PayDialog } from '@/components/academy/AcademyDialogs';
 
 type Detail = Classroom & {
@@ -102,7 +102,7 @@ export default function AulaClassroom() {
             <>
               <Panel title="Próximas clases" icon={CalendarClock}>
                 {upcoming.length === 0 ? <p className="text-sm text-slate-500">El docente todavía no programó clases.</p> : (
-                  <div className="space-y-2">{upcoming.map((s) => <SessionRow key={s.id} session={s} showClassroom={false} />)}</div>
+                  <div className="space-y-2">{upcoming.map((s) => <SessionRow key={s.id} session={s} showClassroom={false} action={<LiveJoinButton session={s} asHost={c.myRole !== 'member'} />} />)}</div>
                 )}
                 <p className="mt-3 text-xs text-slate-500">Vas a recibir un aviso antes de cada clase. La sala en vivo se abre desde acá.</p>
               </Panel>

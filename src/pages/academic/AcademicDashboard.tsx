@@ -5,7 +5,7 @@ import { academyApi } from '@/lib/api';
 import { useAuthStore } from '@/stores';
 import { formatDate, STAFF_TITLE_LABEL, type ClassSession, type Classroom } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
-import { AcademyHero, ClassroomCover, EmptyState, NextSessionCard, Panel, SessionRow, StatTile } from '@/components/academy/AcademyUI';
+import { AcademyHero, ClassroomCover, EmptyState, LiveJoinButton, NextSessionCard, Panel, SessionRow, StatTile } from '@/components/academy/AcademyUI';
 
 interface Dash {
   staff: { title: string; permissions: string[]; expiresAt?: string | null } | null;
@@ -42,7 +42,12 @@ export default function AcademicDashboard() {
         <NextSessionCard
           session={d?.nextSession}
           emptyText="No tenés clases programadas. Programalas desde tus aulas."
-          action={d?.nextSession ? <Button asChild className="rounded-xl bg-[#0b1b3a] font-black text-white hover:bg-[#122a55]"><Link to={`/capacitador/aulas/${d.nextSession.classroomId}`}>Ir al aula</Link></Button> : undefined}
+          action={d?.nextSession ? (
+            <div className="flex flex-wrap gap-2">
+              <LiveJoinButton session={d.nextSession} asHost={!!d.staff?.permissions.includes('sessions.host') || !d.staff} size="lg" />
+              <Button asChild className="rounded-xl bg-white/90 font-black text-[#0b1b3a] hover:bg-white"><Link to={`/capacitador/aulas/${d.nextSession.classroomId}`}>Ir al aula</Link></Button>
+            </div>
+          ) : undefined}
         />
         <Panel title="Próximas clases" icon={CalendarClock}>
           {d && d.upcoming.length === 0 ? <p className="text-sm text-slate-500">Sin clases próximas.</p> : (

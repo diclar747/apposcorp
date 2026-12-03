@@ -6,7 +6,7 @@ import { academyApi } from '@/lib/api';
 import { CLASSROOM_ROLE_LABEL, ENROLLMENT_STATUS, MODALITY_LABEL, formatDate, fullName, type ClassSession, type Classroom, type UserCard } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ClassroomCover, EmptyState, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
+import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 import { SessionFormDialog } from '@/components/academy/AcademyDialogs';
 
 type Detail = Classroom & {
@@ -69,16 +69,19 @@ export default function AcademicClassroomDetail() {
             {upcoming.length === 0 ? <p className="text-sm text-slate-500">No hay clases programadas.</p> : (
               <div className="space-y-2">
                 {upcoming.map((s) => (
-                  <SessionRow key={s.id} session={s} showClassroom={false} action={c.can.createSessions && s.status === 'scheduled' ? (
-                    <span className="flex gap-2">
+                  <SessionRow key={s.id} session={s} showClassroom={false} action={(
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      <LiveJoinButton session={s} asHost={c.can.host} />
+                      {c.can.createSessions && s.status === 'scheduled' && <>
                       <button className="text-xs font-bold text-slate-500 hover:text-amber-600" onClick={() => { setEditing(s); setSessionOpen(true); }}>Reprogramar</button>
                       <button className="text-xs font-bold text-rose-500" onClick={() => cancel(s)}>Cancelar</button>
+                      </>}
                     </span>
-                  ) : undefined} />
+                  )} />
                 ))}
               </div>
             )}
-            <p className="mt-3 text-xs text-slate-500">La sala de video en vivo se habilita en la próxima etapa; desde acá ya podés programar y avisar a tus alumnos.</p>
+            <p className="mt-3 text-xs text-slate-500">Podés abrir la sala desde 30 minutos antes. Los alumnos reciben un aviso 30 minutos antes y cuando la abrís.</p>
           </Panel>
           {past.length > 0 && (
             <Panel title="Historial" icon={Radio}>

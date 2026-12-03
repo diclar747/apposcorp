@@ -1505,6 +1505,7 @@ model SessionAttendance {
   userId      String
   role        String       @default("student") // student | staff
   joinedAt    DateTime     @default(now())
+  lastJoinAt  DateTime     @default(now()) // inicio de la conexión actual (para sumar minutos al salir)
   leftAt      DateTime?
   durationSec Int          @default(0)
   connections Int          @default(1)

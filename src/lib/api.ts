@@ -685,6 +685,16 @@ export const academyApi = {
     updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('PUT', data)),
     cancelSession: (id: string) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('DELETE')),
   },
+  live: {
+    status: () => fetchWithAuth('/academy/live/status'),
+    join: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/join`, json('POST', {})),
+    leave: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/leave`, json('POST', {})),
+    end: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/end`, json('POST', {})),
+    occupancy: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/occupancy`),
+    attendance: (sessionId: string) => fetchWithAuth(`/academy/live/sessions/${sessionId}/attendance`),
+    moderate: (sessionId: string, identity: string, action: 'mute' | 'remove') =>
+      fetchWithAuth(`/academy/live/sessions/${sessionId}/participants/${identity}/${action}`, json('POST', {})),
+  },
   student: {
     home: () => fetchWithAuth('/academy/me'),
     calendar: () => fetchWithAuth('/academy/calendar'),

@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores';
 import { ENROLLMENT_STATUS, daysLeft, formatDate, fullName, type ClassSession, type Classroom, type Membership, type UserCard } from '@/lib/academy';
 import { Button } from '@/components/ui/button';
 import { AulaNav } from '@/components/academy/AulaNav';
-import { AcademyHero, ClassroomCover, EmptyState, NextSessionCard, Panel, ProgressRing, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
+import { AcademyHero, ClassroomCover, EmptyState, LiveJoinButton, NextSessionCard, Panel, ProgressRing, SessionRow, StatusPill } from '@/components/academy/AcademyUI';
 
 interface Home {
   membership: Membership | null;
@@ -46,7 +46,7 @@ export default function AulaHome() {
         <NextSessionCard
           session={h?.nextSession}
           emptyText="No tenés clases programadas. Sumate a un aula para empezar."
-          action={h?.nextSession ? <Button asChild className="rounded-xl bg-[#0b1b3a] font-black text-white hover:bg-[#122a55]"><Link to={`/ingenio/aula/${h.nextSession.classroomId}`}>Ir al aula</Link></Button> : undefined}
+          action={h?.nextSession ? (h.nextSession.status === 'live' ? <LiveJoinButton session={h.nextSession} size="lg" /> : <Button asChild className="rounded-xl bg-[#0b1b3a] font-black text-white hover:bg-[#122a55]"><Link to={`/ingenio/aula/${h.nextSession.classroomId}`}>Ir al aula</Link></Button>) : undefined}
         />
         <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-amber-600"><Crown className="h-4 w-4" />Mi membresía</p>

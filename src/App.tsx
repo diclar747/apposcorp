@@ -107,6 +107,7 @@ import AulaClassroom from '@/pages/ingenio/aula/AulaClassroom';
 import AulaCalendar from '@/pages/ingenio/aula/AulaCalendar';
 import AulaMembership from '@/pages/ingenio/aula/AulaMembership';
 import AcademicLayout from '@/layouts/AcademicLayout';
+import LiveClassRoom from '@/pages/academy/LiveClassRoom';
 import AcademicDashboard from '@/pages/academic/AcademicDashboard';
 import AcademicClassrooms from '@/pages/academic/AcademicClassrooms';
 import AcademicClassroomDetail from '@/pages/academic/AcademicClassroomDetail';
@@ -337,6 +338,16 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="profile" element={<IngenioProfile />} />
           <Route path="notificaciones" element={<ClientNotifications />} />
         </Route>
+
+        {/* Academia: sala de clase en vivo (pantalla completa; el servidor valida el acceso) */}
+        <Route
+          path="/vivo/:sessionId"
+          element={
+            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+              <LiveClassRoom />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Academia: panel del capacitador (misma cuenta OSCORP, web y app) */}
         <Route
