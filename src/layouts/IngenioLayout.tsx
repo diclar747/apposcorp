@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, Suspense } from 'react';
+import { PageLoader } from '@/components/shared/PageLoader';
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Target, User, BookOpen, Wallet, PieChart, LogOut, Sun, Moon, FileText, ChevronRight, Landmark, GraduationCap
@@ -20,8 +21,9 @@ const menuItems: (IngenioNavItem & { label: string })[] = [
   { icon: Landmark, label: "Mis Cuentas", short: "Cuentas", href: "/ingenio/cuentas" },
   { icon: GraduationCap, label: "Aula Virtual", short: "Aula", href: "/ingenio/aula" },
   { icon: PieChart, label: "Presupuesto", short: "Presupuesto", href: "/ingenio/presupuesto" },
-  { icon: FileText, label: "Reportes", short: "Reportes", href: "/ingenio/reportes" },
   { icon: BookOpen, label: "Academia", short: "Academia", href: "/ingenio/academia" },
+  // Reportes se usa de vez en cuando: en el celular va en el menú de cuenta y Presupuesto ocupa su lugar en la barra
+  { icon: FileText, label: "Reportes", short: "Reportes", href: "/ingenio/reportes" },
   { icon: User, label: "Perfil", short: "Perfil", href: "/ingenio/profile" },
 ];
 
@@ -177,14 +179,14 @@ export default function IngenioLayout() {
 
         <div className="flex-1 p-4 sm:p-6 md:p-8 pb-navbar md:pb-10">
           <div className="max-w-6xl mx-auto">
-            <Outlet />
+            <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
           </div>
         </div>
       </main>
 
       {/* Mobile Bottom Tab Bar */}
       {/* Presupuesto y Perfil se abren desde el menú de cuenta: la barra queda en 5 pestañas */}
-      <IngenioBottomNav items={menuItems.filter((item) => item.href !== '/ingenio/profile' && item.href !== '/ingenio/presupuesto')} />
+      <IngenioBottomNav items={menuItems.filter((item) => item.href !== '/ingenio/profile' && item.href !== '/ingenio/reportes')} />
 
       {/* Account Sheet (mobile) */}
       <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
@@ -212,11 +214,11 @@ export default function IngenioLayout() {
             </div>
 
             <button
-              onClick={() => { setAccountOpen(false); navigate('/ingenio/presupuesto'); }}
+              onClick={() => { setAccountOpen(false); navigate('/ingenio/reportes'); }}
               className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-transform"
             >
-              <PieChart className="w-5 h-5 text-slate-400" />
-              <span className="font-semibold text-sm flex-1 text-left">Presupuesto</span>
+              <FileText className="w-5 h-5 text-slate-400" />
+              <span className="font-semibold text-sm flex-1 text-left">Reportes</span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </button>
 

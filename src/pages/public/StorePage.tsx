@@ -246,7 +246,7 @@ export default function StorePage() {
             alt={store.name}
             className="w-full h-full object-cover"
           />
-        ) : <img src="/images/marketplace-modern/hero-screen.png" alt="" className="h-full w-full object-cover object-center" />}
+        ) : <img src="/images/marketplace-modern/hero-screen.webp" alt="" className="h-full w-full object-cover object-center" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {/* Navigation Overlays */}
@@ -1060,10 +1060,10 @@ export default function StorePage() {
 function illustrativeImageForProduct(product: any): string | null {
   const name = `${product.name || ''} ${product.category || ''}`.toLowerCase();
   const base = '/images/marketplace-modern/products/';
-  if (/iphone|tel[eé]fono|celular|smartphone/.test(name)) return `${base}smartphone.png`;
-  if (/auricular|aud[ií]fono/.test(name)) return `${base}headphones.png`;
-  if (/notebook|laptop|computadora/.test(name)) return `${base}laptop.png`;
-  if (/reloj|smartwatch/.test(name)) return `${base}smartwatch.png`;
+  if (/iphone|tel[eé]fono|celular|smartphone/.test(name)) return `${base}smartphone.webp`;
+  if (/auricular|aud[ií]fono/.test(name)) return `${base}headphones.webp`;
+  if (/notebook|laptop|computadora/.test(name)) return `${base}laptop.webp`;
+  if (/reloj|smartwatch/.test(name)) return `${base}smartwatch.webp`;
   return null;
 }
 

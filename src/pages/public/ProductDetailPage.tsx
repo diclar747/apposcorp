@@ -66,11 +66,11 @@ const toCartProduct = (product: PublicProduct, stock = product.stock): Product =
 const illustrativeImage = (name: string, category: string) => {
   const value = `${name} ${category}`.toLowerCase();
   const base = '/images/marketplace-modern/products/';
-  if (/iphone|tel[eé]fono|celular|smartphone/.test(value)) return `${base}smartphone.png`;
-  if (/auricular|aud[ií]fono/.test(value)) return `${base}headphones.png`;
-  if (/notebook|laptop|computadora/.test(value)) return `${base}laptop.png`;
-  if (/reloj|smartwatch/.test(value)) return `${base}smartwatch.png`;
-  if (/bolso|cartera/.test(value)) return `${base}handbag.png`;
+  if (/iphone|tel[eé]fono|celular|smartphone/.test(value)) return `${base}smartphone.webp`;
+  if (/auricular|aud[ií]fono/.test(value)) return `${base}headphones.webp`;
+  if (/notebook|laptop|computadora/.test(value)) return `${base}laptop.webp`;
+  if (/reloj|smartwatch/.test(value)) return `${base}smartwatch.webp`;
+  if (/bolso|cartera/.test(value)) return `${base}handbag.webp`;
   return null;
 };
 

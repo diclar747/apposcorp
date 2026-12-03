@@ -62,7 +62,7 @@ const categoryLinks = [
 
 const heroSlides = [
   {
-    image: '/images/marketplace-modern/hero-screen.png',
+    image: '/images/marketplace-modern/hero-screen.webp',
     eyebrow: 'Bienvenido a OSCORP',
     title: <>Compra, vende,<br />aprende y gana<br />en <em>un solo lugar</em></>,
     description: 'Productos, tiendas oficiales, cursos y grandes oportunidades para todo Paraguay.',

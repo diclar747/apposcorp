@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { GoogleOAuthProvider } from '@react-oauth/google';
 import { useAuthStore, useSettingsStore } from '@/stores';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { GlobalPaywall } from '@/components/ingenio/GlobalPaywall';
 import { MaintenanceOverlay } from '@/components/shared/MaintenanceOverlay';
+import { PageLoader } from '@/components/shared/PageLoader';
 
 // Layouts
 import AdminLayout from '@/layouts/AdminLayout';
@@ -14,120 +14,120 @@ import ClientLayout from '@/layouts/ClientLayout';
 import IngenioLayout from '@/layouts/IngenioLayout';
 
 // Public Pages
-import LandingPage from '@/pages/public/LandingPage';
-import MarketplacePage from '@/pages/public/MarketplacePage';
-import LoginPage from '@/pages/public/LoginPage';
-import RegisterPage from '@/pages/public/RegisterPage';
-import StorePage from '@/pages/public/StorePage';
-import ProductDetailPage from '@/pages/public/ProductDetailPage';
-import CoursePublicPage from '@/pages/public/CoursePublicPage';
-import PricingPage from '@/pages/public/PricingPage';
-import PresentacionE1 from '@/pages/public/PresentacionE1';
-import PresentacionE2 from '@/pages/public/PresentacionE2';
-import ForgotPasswordPage from '@/pages/public/ForgotPasswordPage';
-import ResetPasswordPage from '@/pages/public/ResetPasswordPage';
-import NotFoundPage from '@/pages/public/NotFoundPage';
+const LandingPage = lazy(() => import('@/pages/public/LandingPage'));
+const MarketplacePage = lazy(() => import('@/pages/public/MarketplacePage'));
+const LoginPage = lazy(() => import('@/pages/public/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/public/RegisterPage'));
+const StorePage = lazy(() => import('@/pages/public/StorePage'));
+const ProductDetailPage = lazy(() => import('@/pages/public/ProductDetailPage'));
+const CoursePublicPage = lazy(() => import('@/pages/public/CoursePublicPage'));
+const PricingPage = lazy(() => import('@/pages/public/PricingPage'));
+const PresentacionE1 = lazy(() => import('@/pages/public/PresentacionE1'));
+const PresentacionE2 = lazy(() => import('@/pages/public/PresentacionE2'));
+const ForgotPasswordPage = lazy(() => import('@/pages/public/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/pages/public/ResetPasswordPage'));
+const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage'));
 
 // Admin Pages
-import AdminDashboard from '@/pages/admin/Dashboard';
-import AdminStores from '@/pages/admin/Stores';
-import AdminUsers from '@/pages/admin/Users';
-import AdminProducts from '@/pages/admin/Products';
-import AdminOrders from '@/pages/admin/Orders';
-import AdminFinances from '@/pages/admin/Finances';
-import AdminTransactions from '@/pages/admin/Transactions';
-import AdminWithdrawals from '@/pages/admin/Withdrawals';
-import AdminCredits from '@/pages/admin/Credits';
-import AdminReports from '@/pages/admin/Reports';
-import AdminIngenio from '@/pages/admin/Ingenio';
-import AdminIngenioMaterials from '@/pages/admin/IngenioMaterials';
-import AdminIngenioSubscriptions from '@/pages/admin/IngenioSubscriptions';
-import AdminPushNotifications from '@/pages/admin/PushNotifications';
-import AdminPlans from '@/pages/admin/Plans';
-import AdminSellerSubscriptions from '@/pages/admin/SellerSubscriptions';
-import AdminSettings from '@/pages/admin/Settings';
-import AdminProfile from '@/pages/admin/Profile';
-import AdminManual from '@/pages/admin/Manual';
-import AdminAffiliates from '@/pages/admin/Affiliates';
+const AdminDashboard = lazy(() => import('@/pages/admin/Dashboard'));
+const AdminStores = lazy(() => import('@/pages/admin/Stores'));
+const AdminUsers = lazy(() => import('@/pages/admin/Users'));
+const AdminProducts = lazy(() => import('@/pages/admin/Products'));
+const AdminOrders = lazy(() => import('@/pages/admin/Orders'));
+const AdminFinances = lazy(() => import('@/pages/admin/Finances'));
+const AdminTransactions = lazy(() => import('@/pages/admin/Transactions'));
+const AdminWithdrawals = lazy(() => import('@/pages/admin/Withdrawals'));
+const AdminCredits = lazy(() => import('@/pages/admin/Credits'));
+const AdminReports = lazy(() => import('@/pages/admin/Reports'));
+const AdminIngenio = lazy(() => import('@/pages/admin/Ingenio'));
+const AdminIngenioMaterials = lazy(() => import('@/pages/admin/IngenioMaterials'));
+const AdminIngenioSubscriptions = lazy(() => import('@/pages/admin/IngenioSubscriptions'));
+const AdminPushNotifications = lazy(() => import('@/pages/admin/PushNotifications'));
+const AdminPlans = lazy(() => import('@/pages/admin/Plans'));
+const AdminSellerSubscriptions = lazy(() => import('@/pages/admin/SellerSubscriptions'));
+const AdminSettings = lazy(() => import('@/pages/admin/Settings'));
+const AdminProfile = lazy(() => import('@/pages/admin/Profile'));
+const AdminManual = lazy(() => import('@/pages/admin/Manual'));
+const AdminAffiliates = lazy(() => import('@/pages/admin/Affiliates'));
 
 // Seller Pages
-import SellerDashboard from '@/pages/seller/Dashboard';
-import SellerStore from '@/pages/seller/Store';
-import SellerProducts from '@/pages/seller/Products';
-import SellerOrders from '@/pages/seller/Orders';
-import SellerSales from '@/pages/seller/Sales';
-import SellerPOS from '@/pages/seller/POS';
-import SellerWithdrawals from '@/pages/seller/Withdrawals';
-import SellerReports from '@/pages/seller/Reports';
-import SellerSuppliers from '@/pages/seller/Suppliers';
-import SellerCustomers from '@/pages/seller/Customers';
-import SellerPurchases from '@/pages/seller/Purchases';
-import SellerGestion from '@/pages/seller/Gestion';
-import SellerProfile from '@/pages/seller/Profile';
-import SellerSettings from '@/pages/seller/Settings';
-import SellerPlans from '@/pages/seller/SellerPlans';
-import SellerManual from '@/pages/seller/Manual';
-import SellerAffiliates from '@/pages/seller/Affiliates';
+const SellerDashboard = lazy(() => import('@/pages/seller/Dashboard'));
+const SellerStore = lazy(() => import('@/pages/seller/Store'));
+const SellerProducts = lazy(() => import('@/pages/seller/Products'));
+const SellerOrders = lazy(() => import('@/pages/seller/Orders'));
+const SellerSales = lazy(() => import('@/pages/seller/Sales'));
+const SellerPOS = lazy(() => import('@/pages/seller/POS'));
+const SellerWithdrawals = lazy(() => import('@/pages/seller/Withdrawals'));
+const SellerReports = lazy(() => import('@/pages/seller/Reports'));
+const SellerSuppliers = lazy(() => import('@/pages/seller/Suppliers'));
+const SellerCustomers = lazy(() => import('@/pages/seller/Customers'));
+const SellerPurchases = lazy(() => import('@/pages/seller/Purchases'));
+const SellerGestion = lazy(() => import('@/pages/seller/Gestion'));
+const SellerProfile = lazy(() => import('@/pages/seller/Profile'));
+const SellerSettings = lazy(() => import('@/pages/seller/Settings'));
+const SellerPlans = lazy(() => import('@/pages/seller/SellerPlans'));
+const SellerManual = lazy(() => import('@/pages/seller/Manual'));
+const SellerAffiliates = lazy(() => import('@/pages/seller/Affiliates'));
 
 // Client Pages
-import ClientDashboard from '@/pages/client/Home';
-import ClientStores from '@/pages/client/Stores';
-import ClientStoreDetail from '@/pages/client/Store';
-import ClientScan from '@/pages/client/Scan';
-import ClientWallet from '@/pages/client/Wallet';
-import ClientFavorites from '@/pages/client/Favorites';
-import ClientMyBids from '@/pages/client/MyBids';
-import TransferMoney from '@/pages/client/TransferMoney';
-import DepositPage from '@/pages/client/Deposit';
-import ClientCard from '@/pages/client/Card';
-import ClientOrders from '@/pages/client/Orders';
-import ClientOrderDetail from '@/pages/client/OrderDetail';
-import ClientProfile from '@/pages/client/Profile';
-import ClientCredits from '@/pages/client/Credits';
-import ClientIngenio from '@/pages/client/Ingenio';
-import ClientIngenioStudy from '@/pages/client/IngenioStudy';
-import ClientCourses from '@/pages/client/Courses';
-import ClientCourseDetail from '@/pages/client/CourseDetail';
-import ClientNotifications from '@/pages/client/Notifications';
-import ClientProduct from '@/pages/client/Product';
-import ClientCart from '@/pages/client/Cart';
-import ClientCheckout from '@/pages/client/Checkout';
-import ClientManual from '@/pages/client/Manual';
-import ClientAffiliates from '@/pages/client/Affiliates';
+const ClientDashboard = lazy(() => import('@/pages/client/Home'));
+const ClientStores = lazy(() => import('@/pages/client/Stores'));
+const ClientStoreDetail = lazy(() => import('@/pages/client/Store'));
+const ClientScan = lazy(() => import('@/pages/client/Scan'));
+const ClientWallet = lazy(() => import('@/pages/client/Wallet'));
+const ClientFavorites = lazy(() => import('@/pages/client/Favorites'));
+const ClientMyBids = lazy(() => import('@/pages/client/MyBids'));
+const TransferMoney = lazy(() => import('@/pages/client/TransferMoney'));
+const DepositPage = lazy(() => import('@/pages/client/Deposit'));
+const ClientCard = lazy(() => import('@/pages/client/Card'));
+const ClientOrders = lazy(() => import('@/pages/client/Orders'));
+const ClientOrderDetail = lazy(() => import('@/pages/client/OrderDetail'));
+const ClientProfile = lazy(() => import('@/pages/client/Profile'));
+const ClientCredits = lazy(() => import('@/pages/client/Credits'));
+const ClientIngenio = lazy(() => import('@/pages/client/Ingenio'));
+const ClientIngenioStudy = lazy(() => import('@/pages/client/IngenioStudy'));
+const ClientCourses = lazy(() => import('@/pages/client/Courses'));
+const ClientCourseDetail = lazy(() => import('@/pages/client/CourseDetail'));
+const ClientNotifications = lazy(() => import('@/pages/client/Notifications'));
+const ClientProduct = lazy(() => import('@/pages/client/Product'));
+const ClientCart = lazy(() => import('@/pages/client/Cart'));
+const ClientCheckout = lazy(() => import('@/pages/client/Checkout'));
+const ClientManual = lazy(() => import('@/pages/client/Manual'));
+const ClientAffiliates = lazy(() => import('@/pages/client/Affiliates'));
 import { affiliatesApi } from '@/lib/api';
 import { getVisitorId } from '@/lib/affiliate';
 
 // Ingenio Pages
-import IngenioDashboard from '@/pages/ingenio/Dashboard';
-import IngenioBudget from '@/pages/ingenio/Budget';
-import IngenioAccounts from '@/pages/ingenio/Accounts';
-import AulaHome from '@/pages/ingenio/aula/AulaHome';
-import AulaCatalog from '@/pages/ingenio/aula/AulaCatalog';
-import AulaClassroom from '@/pages/ingenio/aula/AulaClassroom';
-import AulaCalendar from '@/pages/ingenio/aula/AulaCalendar';
-import AulaMembership from '@/pages/ingenio/aula/AulaMembership';
-import AulaLibrary from '@/pages/ingenio/aula/AulaLibrary';
+const IngenioDashboard = lazy(() => import('@/pages/ingenio/Dashboard'));
+const IngenioBudget = lazy(() => import('@/pages/ingenio/Budget'));
+const IngenioAccounts = lazy(() => import('@/pages/ingenio/Accounts'));
+const AulaHome = lazy(() => import('@/pages/ingenio/aula/AulaHome'));
+const AulaCatalog = lazy(() => import('@/pages/ingenio/aula/AulaCatalog'));
+const AulaClassroom = lazy(() => import('@/pages/ingenio/aula/AulaClassroom'));
+const AulaCalendar = lazy(() => import('@/pages/ingenio/aula/AulaCalendar'));
+const AulaMembership = lazy(() => import('@/pages/ingenio/aula/AulaMembership'));
+const AulaLibrary = lazy(() => import('@/pages/ingenio/aula/AulaLibrary'));
 import AcademicLayout from '@/layouts/AcademicLayout';
-import LiveClassRoom from '@/pages/academy/LiveClassRoom';
-import AulaJoin from '@/pages/academy/AulaJoin';
-import AcademicDashboard from '@/pages/academic/AcademicDashboard';
-import AcademicClassrooms from '@/pages/academic/AcademicClassrooms';
-import AcademicClassroomDetail from '@/pages/academic/AcademicClassroomDetail';
-import AcademicCalendar from '@/pages/academic/AcademicCalendar';
-import AdminAcademyDashboard from '@/pages/admin/academy/AcademyDashboard';
-import AdminAcademyClassrooms from '@/pages/admin/academy/AcademyClassrooms';
-import AdminAcademyClassroomDetail from '@/pages/admin/academy/AcademyClassroomDetail';
-import AdminAcademyStaff from '@/pages/admin/academy/AcademyStaff';
-import AdminAcademyPlans from '@/pages/admin/academy/AcademyPlans';
-import AdminAcademyCalendar from '@/pages/admin/academy/AcademyCalendar';
-import AdminAcademySettings from '@/pages/admin/academy/AcademySettings';
-import AdminAcademyLibrary from '@/pages/admin/academy/AcademyLibrary';
-import IngenioAccountDetail from '@/pages/ingenio/AccountDetail';
-import IngenioReports from '@/pages/ingenio/Reports';
-import IngenioAcademy from '@/pages/ingenio/Academy';
-import IngenioMaterials from '@/pages/ingenio/Materials';
-import IngenioCourseDetail from '@/pages/ingenio/CourseDetail';
-import IngenioProfile from '@/pages/ingenio/Profile';
+const LiveClassRoom = lazy(() => import('@/pages/academy/LiveClassRoom'));
+const AulaJoin = lazy(() => import('@/pages/academy/AulaJoin'));
+const AcademicDashboard = lazy(() => import('@/pages/academic/AcademicDashboard'));
+const AcademicClassrooms = lazy(() => import('@/pages/academic/AcademicClassrooms'));
+const AcademicClassroomDetail = lazy(() => import('@/pages/academic/AcademicClassroomDetail'));
+const AcademicCalendar = lazy(() => import('@/pages/academic/AcademicCalendar'));
+const AdminAcademyDashboard = lazy(() => import('@/pages/admin/academy/AcademyDashboard'));
+const AdminAcademyClassrooms = lazy(() => import('@/pages/admin/academy/AcademyClassrooms'));
+const AdminAcademyClassroomDetail = lazy(() => import('@/pages/admin/academy/AcademyClassroomDetail'));
+const AdminAcademyStaff = lazy(() => import('@/pages/admin/academy/AcademyStaff'));
+const AdminAcademyPlans = lazy(() => import('@/pages/admin/academy/AcademyPlans'));
+const AdminAcademyCalendar = lazy(() => import('@/pages/admin/academy/AcademyCalendar'));
+const AdminAcademySettings = lazy(() => import('@/pages/admin/academy/AcademySettings'));
+const AdminAcademyLibrary = lazy(() => import('@/pages/admin/academy/AcademyLibrary'));
+const IngenioAccountDetail = lazy(() => import('@/pages/ingenio/AccountDetail'));
+const IngenioReports = lazy(() => import('@/pages/ingenio/Reports'));
+const IngenioAcademy = lazy(() => import('@/pages/ingenio/Academy'));
+const IngenioMaterials = lazy(() => import('@/pages/ingenio/Materials'));
+const IngenioCourseDetail = lazy(() => import('@/pages/ingenio/CourseDetail'));
+const IngenioProfile = lazy(() => import('@/pages/ingenio/Profile'));
 
 function App() {
   const { fetchCurrentUser, isHydrated, activeRole, user } = useAuthStore();
@@ -165,13 +165,8 @@ function App() {
     </BrowserRouter>
   );
 
-  // El Client ID llega del backend (variable de entorno del servidor), no del build de
-  // Vite, para no depender de que el pipeline de deploy pase VITE_* como build-arg.
-  return settings.google_client_id ? (
-    <GoogleOAuthProvider clientId={settings.google_client_id}>{router}</GoogleOAuthProvider>
-  ) : (
-    router
-  );
+  // El proveedor de Google vive en GoogleSignInButton (solo login/registro): así su script no se descarga en todas las páginas
+  return router;
 }
 
 function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boolean, isAdmin: boolean }) {
@@ -193,6 +188,8 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
 
   return (
     <>
+      {/* Cada pantalla se descarga recién cuando se abre (carga diferida): el primer ingreso baja mucho menos */}
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
@@ -382,6 +379,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         {/* Fallback */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
       <Toaster position="top-right" richColors />
       <GlobalPaywall />
     </>

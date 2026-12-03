@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { PageLoader } from '@/components/shared/PageLoader';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -352,7 +353,7 @@ export default function ClientLayout() {
             transition={{ duration: 0.2 }}
             className="w-full max-w-full overflow-x-hidden min-h-screen"
           >
-            <Outlet />
+            <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

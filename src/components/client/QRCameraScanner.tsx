@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import type { Html5Qrcode } from 'html5-qrcode';
 import { motion } from 'framer-motion';
 import { Camera, CameraOff, RefreshCw, Loader2, Keyboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -62,6 +62,9 @@ export function QRCameraScanner({ onScan, active = true }: QRCameraScannerProps)
         return;
       }
 
+      // La librería de la cámara pesa ~1 MB: se baja solo al abrir el escáner
+      const { Html5Qrcode } = await import('html5-qrcode');
+      if (!mountedRef.current) return;
       const scanner = new Html5Qrcode(containerId.current, { verbose: false });
       scannerRef.current = scanner;
 

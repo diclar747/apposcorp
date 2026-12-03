@@ -417,16 +417,28 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 const distPath = path.join(process.cwd(), 'dist');
 if (process.env.NODE_ENV === 'production') {
   if (fs.existsSync(distPath)) {
-    app.use(express.static(distPath, { index: false }));
+    // Caché: los archivos de /assets llevan un hash en el nombre (cambian en cada build), así que el navegador y
+    // Cloudflare los guardan un año. Imágenes e íconos, una semana. HTML, service worker y manifest, siempre frescos.
+    app.use(express.static(distPath, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        const rel = filePath.slice(distPath.length).replace(/\\/g, '/');
+        if (rel.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else if (/\.(html|webmanifest)$|\/sw\.js$|\/manifest\.json$/.test(rel)) res.setHeader('Cache-Control', 'no-cache');
+        else if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?|pdf)$/.test(rel)) res.setHeader('Cache-Control', 'public, max-age=604800');
+      },
+    }));
     const indexHtml = fs.readFileSync(path.join(distPath, 'index.html'), 'utf8');
     // Vista previa al compartir en WhatsApp/Facebook
     app.get(['/producto/:slug', '/tienda/:slug'], async (req: express.Request, res: express.Response, next: express.NextFunction) => {
       const html = await renderSharePreview(req, indexHtml);
       if (!html) return next();
+      res.setHeader('Cache-Control', 'no-cache');
       res.type('html').send(html);
     });
     app.use((req: express.Request, res: express.Response) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/health')) return res.status(404).json({ error: 'Not found' });
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
     console.log(`🌐 Sirviendo frontend estático desde: ${distPath}`);

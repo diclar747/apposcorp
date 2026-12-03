@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
+import { PageLoader } from '@/components/shared/PageLoader';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, School, CalendarDays, LogOut, Sun, Moon, ShieldAlert, Loader2 } from 'lucide-react';
 import { useAuthStore, useThemeStore } from '@/stores';
@@ -105,7 +106,7 @@ export default function AcademicLayout() {
             {!me ? (
               <div className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-amber-500" /></div>
             ) : allowed ? (
-              <Outlet />
+              <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
             ) : (
               <NotEnabled state={me.state} expiresAt={me.staff?.expiresAt} />
             )}

@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { PageLoader } from '@/components/shared/PageLoader';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -450,7 +451,7 @@ export default function SellerLayout() {
             transition={{ duration: 0.3 }}
             className="w-full max-w-full"
           >
-            <Outlet />
+            <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
           </motion.div>
         </main>
       </div>

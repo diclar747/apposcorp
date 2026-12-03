@@ -12,10 +12,10 @@ const isDemo = (tags?: string[]) => tags?.includes('oscorp-demo') ?? false;
 const imageFor = (name: string) => {
   const value = name.toLowerCase();
   const base = '/images/marketplace-modern/products/';
-  if (/iphone|celular|tel[eé]fono/.test(value)) return `${base}smartphone.png`;
-  if (/auricular|aud[ií]fono/.test(value)) return `${base}headphones.png`;
-  if (/notebook|laptop/.test(value)) return `${base}laptop.png`;
-  if (/bolso|cartera/.test(value)) return `${base}handbag.png`;
+  if (/iphone|celular|tel[eé]fono/.test(value)) return `${base}smartphone.webp`;
+  if (/auricular|aud[ií]fono/.test(value)) return `${base}headphones.webp`;
+  if (/notebook|laptop/.test(value)) return `${base}laptop.webp`;
+  if (/bolso|cartera/.test(value)) return `${base}handbag.webp`;
   return null;
 };
 
