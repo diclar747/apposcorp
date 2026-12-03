@@ -18,6 +18,7 @@ import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPi
 import { ClassroomFormDialog, SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
+import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
 
 interface Enrollment { id: string; userId: string; status: string; source: string; amount: number; joinedAt: string; expiresAt?: string | null; receipts?: { url: string; date: string }[] | null; user: UserCard }
@@ -53,6 +54,7 @@ export default function AcademyClassroomDetail() {
   const active = c.enrollments.filter((e) => e.status === 'active');
   const pending = c.enrollments.filter((e) => e.status === 'pending_approval');
   const waitlist = c.enrollments.filter((e) => e.status === 'waitlist');
+  const requested = c.enrollments.filter((e) => e.status === 'requested');
   const hosts = c.staff.map((s) => s.user);
 
   const setStatus = async (status: string) => {
@@ -109,10 +111,17 @@ export default function AcademyClassroomDetail() {
         </div>
       </section>
 
-      <Tabs defaultValue={pending.length ? 'alumnos' : 'clases'}>
+      <ShareAccessCard
+        code={c.accessCode}
+        classroomName={c.name}
+        requireApproval={c.requireApproval !== false}
+        onRegenerate={async () => { await academyApi.admin.regenerateCode(c.id); load(); }}
+      />
+
+      <Tabs defaultValue={pending.length || requested.length ? 'alumnos' : 'clases'}>
         <TabsList className="rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">
           <TabsTrigger value="clases" className="rounded-xl font-bold">Clases ({upcoming.length})</TabsTrigger>
-          <TabsTrigger value="alumnos" className="rounded-xl font-bold">Alumnos ({active.length}){pending.length ? ` · ${pending.length} por aprobar` : ''}</TabsTrigger>
+          <TabsTrigger value="alumnos" className="rounded-xl font-bold">Alumnos ({active.length}){pending.length + requested.length ? ` · ${pending.length + requested.length} por aprobar` : ''}</TabsTrigger>
           <TabsTrigger value="staff" className="rounded-xl font-bold">Capacitadores ({c.staff.length})</TabsTrigger>
           <TabsTrigger value="chat" className="rounded-xl font-bold">Chat</TabsTrigger>
           <TabsTrigger value="materiales" className="rounded-xl font-bold">Materiales</TabsTrigger>
@@ -144,6 +153,15 @@ export default function AcademyClassroomDetail() {
         </TabsContent>
 
         <TabsContent value="alumnos" className="mt-4 space-y-4">
+          <AccessRequests
+            requests={requested}
+            full={!!c.isFull}
+            onAction={async (id, action, ignoreCapacity) => {
+              await academyApi.admin.enrollmentAction(id, { action, ignoreCapacity });
+              toast.success(action === 'admit' ? 'Admitido en el aula' : 'Solicitud rechazada');
+              load();
+            }}
+          />
           {pending.length > 0 && (
             <Panel title="Pagos por aprobar" icon={Receipt}>
               <ul className="space-y-2">

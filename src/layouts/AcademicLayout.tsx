@@ -8,6 +8,7 @@ import { STAFF_STATE, STAFF_TITLE_LABEL } from '@/lib/academy';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { RoleSelector } from '@/components/shared/RoleSelector';
+import { AdminShortcut } from '@/components/shared/AdminShortcut';
 import { NotificationDropdown } from '@/components/shared/NotificationDropdown';
 import { IngenioBottomNav, type IngenioNavItem } from '@/components/ingenio/IngenioBottomNav';
 
@@ -79,6 +80,7 @@ export default function AcademicLayout() {
             <span className="text-lg font-black tracking-tight">Academia</span>
           </Link>
           <div className="flex items-center gap-1">
+            <AdminShortcut dark />
             <RoleSelector />
             <button onClick={toggleTheme} className="p-2 text-slate-300" title={resolvedTheme === 'light' ? 'Modo oscuro' : 'Modo claro'}>
               {resolvedTheme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
@@ -91,6 +93,7 @@ export default function AcademicLayout() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 hidden items-center justify-end gap-2 border-b border-slate-200/50 bg-white/50 px-8 py-4 backdrop-blur-md dark:border-slate-800/50 dark:bg-slate-900/50 md:flex">
+          <AdminShortcut />
           <RoleSelector />
           <button onClick={toggleTheme} className="p-2 text-slate-400 hover:text-amber-600" title={resolvedTheme === 'light' ? 'Modo oscuro' : 'Modo claro'}>
             {resolvedTheme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}

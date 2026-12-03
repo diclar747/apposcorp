@@ -653,6 +653,7 @@ export const academyApi = {
     createClassroom: (data: Record<string, unknown>) => fetchWithAuth('/academy/admin/classrooms', json('POST', data)),
     updateClassroom: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/admin/classrooms/${id}`, json('PUT', data)),
     deleteClassroom: (id: string) => fetchWithAuth(`/academy/admin/classrooms/${id}`, json('DELETE')),
+    regenerateCode: (id: string) => fetchWithAuth(`/academy/admin/classrooms/${id}/code`, json('POST', {})),
     assignStaff: (id: string, data: { userId: string; role: string; reservedSeat?: boolean }) => fetchWithAuth(`/academy/admin/classrooms/${id}/staff`, json('POST', data)),
     unassignStaff: (id: string, userId: string) => fetchWithAuth(`/academy/admin/classrooms/${id}/staff/${userId}`, json('DELETE')),
     enroll: (id: string, data: { userId: string; ignoreCapacity?: boolean }) => fetchWithAuth(`/academy/admin/classrooms/${id}/enrollments`, json('POST', data)),
@@ -684,6 +685,9 @@ export const academyApi = {
     createSession: (classroomId: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/classrooms/${classroomId}/sessions`, json('POST', data)),
     updateSession: (id: string, data: Record<string, unknown>) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('PUT', data)),
     cancelSession: (id: string) => fetchWithAuth(`/academy/staff/sessions/${id}`, json('DELETE')),
+    regenerateCode: (id: string) => fetchWithAuth(`/academy/staff/classrooms/${id}/code`, json('POST', {})),
+    enrollmentAction: (enrollmentId: string, data: { action: 'admit' | 'reject'; ignoreCapacity?: boolean }) =>
+      fetchWithAuth(`/academy/staff/enrollments/${enrollmentId}`, json('POST', data)),
   },
   library: {
     status: () => fetchWithAuth('/academy/library/status'),
@@ -727,6 +731,8 @@ export const academyApi = {
     classroom: (id: string) => fetchWithAuth(`/academy/classrooms/${id}`),
     join: (id: string, data: { method?: 'WALLET' | 'BANK_TRANSFER'; receipt?: string } = {}) => fetchWithAuth(`/academy/classrooms/${id}/join`, json('POST', data)),
     leave: (id: string) => fetchWithAuth(`/academy/classrooms/${id}/leave`, json('POST', {})),
+    byCode: (code: string) => fetchWithAuth(`/academy/code/${encodeURIComponent(code)}`),
+    requestByCode: (code: string) => fetchWithAuth(`/academy/code/${encodeURIComponent(code)}/request`, json('POST', {})),
   },
 };
 

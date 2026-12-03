@@ -10,6 +10,7 @@ import { ClassroomCover, EmptyState, LiveJoinButton, Panel, SessionRow, StatusPi
 import { SessionFormDialog } from '@/components/academy/AcademyDialogs';
 import { ClassroomChat } from '@/components/academy/ClassroomChat';
 import { LibraryPanel } from '@/components/academy/LibraryPanel';
+import { AccessRequests, ShareAccessCard } from '@/components/academy/ShareAccess';
 import { useAuthStore } from '@/stores';
 
 type Detail = Classroom & {
@@ -17,7 +18,7 @@ type Detail = Classroom & {
   enrollments?: { id: string; status: string; joinedAt: string; user: UserCard }[];
   sessions: ClassSession[];
   myRole: string;
-  can: { createSessions: boolean; host: boolean; viewStudents: boolean; attendance: boolean; moderate: boolean; upload: boolean };
+  can: { manageAccess: boolean; createSessions: boolean; host: boolean; viewStudents: boolean; attendance: boolean; moderate: boolean; upload: boolean };
 };
 
 export default function AcademicClassroomDetail() {
@@ -39,6 +40,7 @@ export default function AcademicClassroomDetail() {
   const past = c.sessions.filter((s) => !upcoming.includes(s));
   const students = (c.enrollments ?? []).filter((e) => e.status === 'active');
   const waiting = (c.enrollments ?? []).filter((e) => e.status === 'waitlist');
+  const requested = (c.enrollments ?? []).filter((e) => e.status === 'requested');
 
   const cancel = async (s: ClassSession) => {
     if (!confirm(`¿Cancelar la clase "${s.title}"? Los alumnos dejan de verla en su calendario.`)) return;
@@ -60,6 +62,26 @@ export default function AcademicClassroomDetail() {
           </div>
         </div>
       </section>
+
+      {c.can.manageAccess && (
+        <ShareAccessCard
+          code={c.accessCode}
+          classroomName={c.name}
+          requireApproval={c.requireApproval !== false}
+          onRegenerate={async () => { await academyApi.staff.regenerateCode(c.id); load(); }}
+        />
+      )}
+      {c.can.manageAccess && (
+        <AccessRequests
+          requests={requested}
+          full={students.length >= c.maxEnrolled}
+          onAction={async (id, action, ignoreCapacity) => {
+            await academyApi.staff.enrollmentAction(id, { action, ignoreCapacity });
+            toast.success(action === 'admit' ? 'Admitido en el aula' : 'Solicitud rechazada');
+            load();
+          }}
+        />
+      )}
 
       <Tabs defaultValue="clases">
         <TabsList className="rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">

@@ -109,6 +109,7 @@ import AulaMembership from '@/pages/ingenio/aula/AulaMembership';
 import AulaLibrary from '@/pages/ingenio/aula/AulaLibrary';
 import AcademicLayout from '@/layouts/AcademicLayout';
 import LiveClassRoom from '@/pages/academy/LiveClassRoom';
+import AulaJoin from '@/pages/academy/AulaJoin';
 import AcademicDashboard from '@/pages/academic/AcademicDashboard';
 import AcademicClassrooms from '@/pages/academic/AcademicClassrooms';
 import AcademicClassroomDetail from '@/pages/academic/AcademicClassroomDetail';
@@ -342,6 +343,16 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="profile" element={<IngenioProfile />} />
           <Route path="notificaciones" element={<ClientNotifications />} />
         </Route>
+
+        {/* Academia: enlace para compartir un aula (oscorp.com.py/aula/CODIGO). Sin sesión → login y vuelve */}
+        <Route
+          path="/aula/:code"
+          element={
+            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+              <AulaJoin />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Academia: sala de clase en vivo (pantalla completa; el servidor valida el acceso) */}
         <Route

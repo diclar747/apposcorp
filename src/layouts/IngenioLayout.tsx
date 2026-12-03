@@ -11,6 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { toast } from 'sonner';
 import { RoleSelector } from "@/components/shared/RoleSelector";
+import { AdminShortcut } from "@/components/shared/AdminShortcut";
 import { NotificationDropdown } from "@/components/shared/NotificationDropdown";
 import { IngenioBottomNav, type IngenioNavItem } from "@/components/ingenio/IngenioBottomNav";
 
@@ -134,6 +135,7 @@ export default function IngenioLayout() {
             <span className="font-bold text-lg text-slate-900 dark:text-white tracking-tight">Ingenio</span>
           </Link>
           <div className="flex items-center gap-0.5">
+            <AdminShortcut />
             <button
               onClick={toggleTheme}
               className="p-2 text-slate-500 dark:text-slate-400 active:scale-90 transition-transform"
@@ -158,6 +160,7 @@ export default function IngenioLayout() {
       <main className="flex-1 flex flex-col min-w-0">
         {/* Desktop Header */}
         <header className="hidden md:flex items-center justify-end px-8 py-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-slate-200/50 dark:border-slate-800/50 z-10 sticky top-0 gap-2">
+          <AdminShortcut />
           <RoleSelector />
           <button
             onClick={toggleTheme}

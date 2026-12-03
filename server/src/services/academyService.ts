@@ -385,3 +385,71 @@ export const accessibleMemberIds = async (classroomId: string) => {
   }
   return ids;
 };
+
+// ─── Código de acceso del aula (enlace para compartir, tipo Meet) ────────────
+
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O, 1/I/L para que se dicte sin errores
+
+/** Código legible: 3 letras del nombre + 4 al azar, ej. FIN-7K3Q. Único. */
+export const generateAccessCode = async (name: string) => {
+  const prefix = (name.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().replace(/[IOL]/g, '') + 'AUL').slice(0, 3);
+  for (let i = 0; i < 20; i++) {
+    const rand = Array.from({ length: 4 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+    const code = `${prefix}-${rand}`;
+    if (!(await prisma.classroom.findUnique({ where: { accessCode: code }, select: { id: true } }))) return code;
+  }
+  return `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+};
+
+/** Normaliza lo que escribe la persona: mayúsculas, sin espacios, con o sin guion. */
+export const normalizeCode = (raw: string) => {
+  const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
+};
+
+/** Aulas creadas antes del código: se les asigna uno al arrancar. */
+export const ensureClassroomCodes = async () => {
+  const rows = await prisma.classroom.findMany({ where: { accessCode: null }, select: { id: true, name: true } });
+  for (const r of rows) await prisma.classroom.update({ where: { id: r.id }, data: { accessCode: await generateAccessCode(r.name) } });
+  return rows.length;
+};
+
+/** Quién comparte el código y admite solicitudes: admin, o capacitador del aula con permiso de ver alumnos. */
+export const canManageAccess = async (user: { userId: string; roles: string[] }, classroomId: string) => {
+  const role = await getClassroomRole(user, classroomId);
+  if (!role) return false;
+  if (role.role === 'admin') return true;
+  return role.role === 'staff' && (role.permissions ?? []).some((p) => p === 'students.view' || p === 'classrooms.manage');
+};
+
+/** Avisar a quienes pueden admitir (admins + capacitadores del aula). */
+export const notifyApprovers = async (classroomId: string, title: string, body: string) => {
+  const [admins, staff] = await Promise.all([
+    prisma.user.findMany({ where: { roles: { has: 'superadmin' } }, select: { id: true } }),
+    prisma.classroomStaff.findMany({ where: { classroomId }, select: { userId: true } }),
+  ]);
+  for (const a of admins) sendPushToUser(a.id, { title, body, url: `/admin/academia/aulas/${classroomId}`, tag: 'info' }).catch(() => {});
+  for (const s of staff) sendPushToUser(s.userId, { title, body, url: `/capacitador/aulas/${classroomId}`, tag: 'info' }).catch(() => {});
+};
+
+/**
+ * Admitir o rechazar a quien pidió entrar con el código. Admitir da acceso directo (la aprobación
+ * reemplaza el pago o la membresía) respetando el cupo, salvo que se pida exceder.
+ */
+export const resolveAccessRequest = async (enrollmentId: string, action: 'admit' | 'reject', actorId: string, ignoreCapacity = false) => {
+  const e = await prisma.classroomEnrollment.findUnique({ where: { id: enrollmentId }, include: { classroom: true } });
+  if (!e) throw new AcademyError(404, 'Solicitud no encontrada');
+  if (e.status !== 'requested') throw new AcademyError(400, 'Esta solicitud ya fue resuelta');
+  if (action === 'reject') {
+    const r = await prisma.classroomEnrollment.update({ where: { id: e.id }, data: { status: 'removed' } });
+    auditAcademy(actorId, 'access.reject', 'classroom', e.classroomId, { userId: e.userId });
+    sendPushToUser(e.userId, { title: 'Solicitud no aprobada', body: `No se aprobó tu ingreso al aula "${e.classroom.name}".`, url: '/ingenio/aula', tag: 'warning' }).catch(() => {});
+    return r;
+  }
+  const seats = await countSeats(e.classroomId);
+  if (seats >= e.classroom.maxEnrolled && !ignoreCapacity) throw new AcademyError(409, `El aula está completa (${seats}/${e.classroom.maxEnrolled}). Aumentá el cupo o admitilo igual excediendo el cupo.`);
+  const r = await prisma.classroomEnrollment.update({ where: { id: e.id }, data: { status: 'active', source: 'invite', joinedAt: new Date() } });
+  auditAcademy(actorId, 'access.admit', 'classroom', e.classroomId, { userId: e.userId, overCapacity: seats >= e.classroom.maxEnrolled });
+  sendPushToUser(e.userId, { title: '¡Ya podés entrar al aula!', body: `Te aprobaron en "${e.classroom.name}".`, url: `/ingenio/aula/${e.classroomId}`, tag: 'success' }).catch(() => {});
+  return r;
+};

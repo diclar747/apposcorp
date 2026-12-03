@@ -1432,6 +1432,9 @@ model Classroom {
   status              String                @default("draft") // draft | published | paused | closed
   waitlistEnabled     Boolean               @default(true)
   recordingsEnabled   Boolean               @default(false)
+  // Código para compartir (enlace oscorp.com.py/aula/CODIGO). Con requireApproval, el admin o el docente admite a quien lo pide.
+  accessCode          String?               @unique
+  requireApproval     Boolean               @default(true)
   createdById         String?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
@@ -1448,7 +1451,7 @@ model ClassroomEnrollment {
   id            String    @id @default(uuid())
   classroomId   String
   userId        String
-  status        String    @default("active") // active | waitlist | pending_approval | pending_payment | removed
+  status        String    @default("active") // active | waitlist | requested (pidió entrar con el código) | pending_approval | pending_payment | removed
   source        String    @default("admin") // membership | purchase | invite | admin | free
   amount        Float     @default(0)
   paymentMethod String?

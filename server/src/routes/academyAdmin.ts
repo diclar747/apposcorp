@@ -5,8 +5,8 @@ import { authenticate, authorize, AuthRequest, invalidateUserActiveCache } from 
 import { sendPushToUser } from '../services/pushService.js';
 import {
   ACADEMY_SETTINGS, STAFF_PERMISSIONS, STAFF_TITLES, AcademyError, addPeriod, auditAcademy, cleanPermissions,
-  countSeats, getAcademySettings, handle, isPeriod, isStaffTitle, newRoomName, parseDate, PERIOD_MONTHS, promoteWaitlist,
-  sessionInput, staffState, text, uniqueClassroomSlug, userCard,
+  countSeats, generateAccessCode, getAcademySettings, handle, isPeriod, isStaffTitle, newRoomName, parseDate, PERIOD_MONTHS, promoteWaitlist,
+  resolveAccessRequest, sessionInput, staffState, text, uniqueClassroomSlug, userCard,
 } from '../services/academyService.js';
 
 // Academia: panel del super admin. Todo exige superadmin.
@@ -252,6 +252,7 @@ const classroomFields = async (body: any, creating: boolean) => {
   if (body.scheduleNote !== undefined) data.scheduleNote = text(body.scheduleNote, 300);
   if (body.waitlistEnabled !== undefined) data.waitlistEnabled = !!body.waitlistEnabled;
   if (body.recordingsEnabled !== undefined) data.recordingsEnabled = !!body.recordingsEnabled;
+  if (body.requireApproval !== undefined) data.requireApproval = !!body.requireApproval;
   if (body.status !== undefined) {
     if (!CLASSROOM_STATUS.includes(body.status)) throw new AcademyError(400, 'Estado inválido');
     data.status = body.status;
@@ -285,7 +286,12 @@ router.get('/classrooms', handle(async (_req, res) => {
 router.post('/classrooms', handle(async (req: AuthRequest, res) => {
   const data = await classroomFields(req.body, true);
   const classroom = await prisma.classroom.create({
-    data: { ...(data as Prisma.ClassroomUncheckedCreateInput), slug: await uniqueClassroomSlug(data.name as string), createdById: actor(req) },
+    data: {
+      ...(data as Prisma.ClassroomUncheckedCreateInput),
+      slug: await uniqueClassroomSlug(data.name as string),
+      accessCode: await generateAccessCode(data.name as string),
+      createdById: actor(req),
+    },
   });
   auditAcademy(actor(req), 'classroom.create', 'classroom', classroom.id, { name: classroom.name, maxEnrolled: classroom.maxEnrolled, maxLive: classroom.maxLive });
   res.status(201).json(classroom);
@@ -330,6 +336,15 @@ router.delete('/classrooms/:id', handle(async (req: AuthRequest, res) => {
   await prisma.classroom.delete({ where: { id: classroom.id } });
   auditAcademy(actor(req), 'classroom.delete', 'classroom', classroom.id, { name: classroom.name });
   res.json({ success: true });
+}));
+
+// Código para compartir: regenerarlo invalida el enlace anterior
+router.post('/classrooms/:id/code', handle(async (req: AuthRequest, res) => {
+  const c = await prisma.classroom.findUnique({ where: { id: String(req.params.id) }, select: { id: true, name: true, accessCode: true } });
+  if (!c) throw new AcademyError(404, 'Aula no encontrada');
+  const updated = await prisma.classroom.update({ where: { id: c.id }, data: { accessCode: await generateAccessCode(c.name) }, select: { accessCode: true } });
+  auditAcademy(actor(req), 'classroom.code.regenerate', 'classroom', c.id, { from: c.accessCode, to: updated.accessCode });
+  res.json(updated);
 }));
 
 // Staff del aula
@@ -388,6 +403,10 @@ router.patch('/enrollments/:id', handle(async (req: AuthRequest, res) => {
   const enrollment = await prisma.classroomEnrollment.findUnique({ where: { id: String(req.params.id) }, include: { classroom: true } });
   if (!enrollment) throw new AcademyError(404, 'Inscripción no encontrada');
   const action = req.body.action as string;
+  // Pedidos de ingreso con el código: admitir o rechazar
+  if (enrollment.status === 'requested' && (action === 'admit' || action === 'reject')) {
+    return res.json(await resolveAccessRequest(enrollment.id, action, actor(req), !!req.body.ignoreCapacity));
+  }
   if (action === 'approve') {
     if (enrollment.status !== 'pending_approval') throw new AcademyError(400, 'La inscripción no está pendiente de aprobación');
     const amount = Number(req.body.amount ?? enrollment.amount);

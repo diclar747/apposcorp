@@ -48,7 +48,7 @@ import { backfillProductSlugs, backfillStoreSlugs } from './utils/slug.js';
 import { renderSharePreview } from './services/sharePreview.js';
 import { ensureSchema } from './utils/ensureSchema.js';
 import { ensureTrialSetting, startTrialScheduler } from './services/trialService.js';
-import { ensureAcademySettings, startAcademyScheduler } from './services/academyService.js';
+import { ensureAcademySettings, ensureClassroomCodes, startAcademyScheduler } from './services/academyService.js';
 import { startSessionScheduler } from './services/liveService.js';
 import { initRealtime } from './services/realtime.js';
 import http from 'http';
@@ -460,6 +460,8 @@ ensureSchema()
   startTrialScheduler();
   // Academia: claves de configuración y vencimiento/recordatorios de membresías cada hora
   ensureAcademySettings().catch((e) => console.error('[academia] configuración:', e));
+  // Aulas creadas antes del código para compartir: se les asigna uno
+  ensureClassroomCodes().catch((e) => console.error('[academia] códigos de aula:', e));
   startAcademyScheduler();
   // Clases en vivo: aviso 30 min antes y cierre de salas olvidadas, cada 5 min
   startSessionScheduler();

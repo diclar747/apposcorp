@@ -4,8 +4,8 @@ import { prisma } from '../utils/prisma.js';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
 import {
   AcademyError, ELIGIBILITY_ERROR, addPeriod, auditAcademy, chargeWallet, countSeats, getAcademySettings, getActiveMemberships,
-  getClassroomRole, handle, hasIngenioAccess, isGraduate, meetsEligibility, notifyAdmins, planCoversClassroom, promoteWaitlist,
-  text, userCard,
+  getClassroomRole, handle, hasIngenioAccess, isGraduate, meetsEligibility, normalizeCode, notifyAdmins, notifyApprovers, planCoversClassroom,
+  promoteWaitlist, text, userCard,
 } from '../services/academyService.js';
 
 // Academia: lado del alumno. Cualquier cuenta OSCORP con sesión.
@@ -268,6 +268,66 @@ router.post('/classrooms/:id/join', handle(async (req: AuthRequest, res) => {
   auditAcademy(userId, 'enrollment.request', 'classroom', classroom.id, { amount: classroom.price });
   notifyAdmins('Inscripción para aprobar', `Pago por transferencia del aula "${classroom.name}".`, `/admin/academia/aulas/${classroom.id}`);
   res.status(201).json(enrollment);
+}));
+
+// ─── Enlace con código (oscorp.com.py/aula/CODIGO) ───────────────────────────
+
+const byCode = async (raw: string) => {
+  const code = normalizeCode(raw);
+  if (code.length < 5) throw new AcademyError(404, 'Código inválido');
+  const classroom = await prisma.classroom.findUnique({ where: { accessCode: code } });
+  if (!classroom || classroom.status === 'closed' || classroom.status === 'draft') throw new AcademyError(404, 'No encontramos un aula con ese código. Revisalo o pedile uno nuevo al docente.');
+  return classroom;
+};
+
+/** Vista previa del aula para quien llega con el enlace: datos, docentes, horario y próximas clases. */
+router.get('/code/:code', handle(async (req: AuthRequest, res) => {
+  const c = await byCode(String(req.params.code));
+  const [role, enrollment, staff, sessions, seats] = await Promise.all([
+    getClassroomRole(req.user!, c.id),
+    prisma.classroomEnrollment.findUnique({ where: { classroomId_userId: { classroomId: c.id, userId: req.user!.userId } }, select: { status: true } }),
+    prisma.classroomStaff.findMany({ where: { classroomId: c.id }, select: { role: true, user: { select: { firstName: true, lastName: true, avatar: true } } } }),
+    prisma.classSession.findMany({ where: { classroomId: c.id, status: { in: ['scheduled', 'live'] }, endsAt: { gt: new Date() } }, select: { id: true, title: true, startsAt: true, endsAt: true, status: true }, orderBy: { startsAt: 'asc' }, take: 6 }),
+    countSeats(c.id),
+  ]);
+  res.json({
+    id: c.id, name: c.name, description: c.description, coverImage: c.coverImage, category: c.category, modality: c.modality,
+    scheduleNote: c.scheduleNote, startsAt: c.startsAt, endsAt: c.endsAt, maxEnrolled: c.maxEnrolled, maxLive: c.maxLive,
+    requireApproval: c.requireApproval, paused: c.status === 'paused', seats, isFull: seats >= c.maxEnrolled,
+    staff, sessions, myRole: role?.role ?? null, myStatus: enrollment?.status ?? null,
+  });
+}));
+
+/** Pedir entrar con el código. Con aprobación: queda "solicitado" y se avisa a quienes admiten. Sin aprobación: entra. */
+router.post('/code/:code/request', handle(async (req: AuthRequest, res) => {
+  const userId = req.user!.userId;
+  const c = await byCode(String(req.params.code));
+  if (c.status === 'paused') throw new AcademyError(409, 'El aula está pausada por ahora. Probá más tarde.');
+  if (await getClassroomRole(req.user!, c.id)) return res.json({ status: 'active', classroomId: c.id });
+  const existing = await prisma.classroomEnrollment.findUnique({ where: { classroomId_userId: { classroomId: c.id, userId } } });
+  if (existing && ['requested', 'waitlist', 'pending_approval'].includes(existing.status)) return res.json({ status: existing.status, classroomId: c.id });
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
+  const who = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'Alguien';
+  if (c.requireApproval) {
+    await prisma.classroomEnrollment.upsert({
+      where: { classroomId_userId: { classroomId: c.id, userId } },
+      update: { status: 'requested', source: 'invite', joinedAt: new Date() },
+      create: { classroomId: c.id, userId, status: 'requested', source: 'invite' },
+    });
+    auditAcademy(userId, 'access.request', 'classroom', c.id, {});
+    notifyApprovers(c.id, 'Pedido para entrar al aula', `${who} pidió entrar a "${c.name}". Admitilo desde el aula.`).catch(() => {});
+    return res.status(201).json({ status: 'requested', classroomId: c.id });
+  }
+  const seats = await countSeats(c.id);
+  const status = seats >= c.maxEnrolled ? 'waitlist' : 'active';
+  await prisma.classroomEnrollment.upsert({
+    where: { classroomId_userId: { classroomId: c.id, userId } },
+    update: { status, source: 'invite', joinedAt: new Date() },
+    create: { classroomId: c.id, userId, status, source: 'invite' },
+  });
+  auditAcademy(userId, 'access.join_code', 'classroom', c.id, { status });
+  res.status(201).json({ status, classroomId: c.id });
 }));
 
 router.post('/classrooms/:id/leave', handle(async (req: AuthRequest, res) => {

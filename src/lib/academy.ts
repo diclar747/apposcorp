@@ -8,7 +8,7 @@ export interface Classroom {
   id: string; name: string; slug: string; description: string; coverImage?: string | null; category: string; objectives: string[];
   maxEnrolled: number; maxLive: number; staffCountsCapacity?: boolean; modality: string; access: string; eligibility: string;
   price: number; period: string; startsAt?: string | null; endsAt?: string | null; timezone: string; scheduleNote?: string | null;
-  status: string; waitlistEnabled: boolean; recordingsEnabled?: boolean;
+  status: string; waitlistEnabled: boolean; recordingsEnabled?: boolean; accessCode?: string | null; requireApproval?: boolean;
   seats?: number; isFull?: boolean; waitlist?: number; myStatus?: string | null; coveredByMembership?: boolean;
 }
 
@@ -56,6 +56,7 @@ export const MEMBERSHIP_STATUS: Record<string, { label: string; tone: Tone }> = 
 export const ENROLLMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
   active: { label: 'Inscripto', tone: 'good' },
   waitlist: { label: 'Lista de espera', tone: 'warn' },
+  requested: { label: 'Esperando aprobación', tone: 'warn' },
   pending_approval: { label: 'Pago en revisión', tone: 'warn' },
   pending_payment: { label: 'Lugar reservado: falta pagar', tone: 'info' },
   removed: { label: 'Retirado', tone: 'muted' },

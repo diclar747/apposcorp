@@ -538,6 +538,10 @@ const STATEMENTS: string[] = [
   addForeignKey('message_reports_reporterId_fkey', 'message_reports', `FOREIGN KEY ("reporterId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('library_resources_classroomId_fkey', 'library_resources', `FOREIGN KEY ("classroomId") REFERENCES "classrooms"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
   addForeignKey('library_resources_authorId_fkey', 'library_resources', `FOREIGN KEY ("authorId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`),
+  // Academia: código de acceso del aula y aprobación de solicitudes (tipo "admitir" de Meet)
+  `ALTER TABLE "classrooms" ADD COLUMN IF NOT EXISTS "accessCode" TEXT`,
+  `ALTER TABLE "classrooms" ADD COLUMN IF NOT EXISTS "requireApproval" BOOLEAN NOT NULL DEFAULT true`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "classrooms_accessCode_key" ON "classrooms"("accessCode")`,
 ];
 
 // Red de seguridad: si alguien agrega acá una sentencia destructiva, no se ejecuta.

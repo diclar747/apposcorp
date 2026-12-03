@@ -2,8 +2,8 @@ import { Router, Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
 import {
-  AcademyError, STAFF_PERMISSIONS, STAFF_TITLES, StaffPermission, auditAcademy, countSeats, getActiveStaff, getClassroomRole,
-  handle, newRoomName, parseDate, sessionInput, staffCan, staffState, userCard,
+  AcademyError, STAFF_PERMISSIONS, STAFF_TITLES, StaffPermission, auditAcademy, canManageAccess, countSeats, generateAccessCode,
+  getActiveStaff, getClassroomRole, handle, newRoomName, parseDate, resolveAccessRequest, sessionInput, staffCan, staffState, userCard,
 } from '../services/academyService.js';
 
 // Panel del capacitador. Requiere rol `academic` y ficha vigente; /me responde siempre (para mostrar "vencida").
@@ -113,16 +113,19 @@ router.get('/classrooms/:id', handle(async (req: StaffRequest, res) => {
     where: { id: String(req.params.id) },
     include: {
       staff: { include: { user: userCard } },
-      enrollments: showStudents ? { where: { status: { in: ['active', 'waitlist'] } }, include: { user: userCard }, orderBy: { joinedAt: 'asc' } } : false,
+      enrollments: showStudents ? { where: { status: { in: ['active', 'waitlist', 'requested'] } }, include: { user: userCard }, orderBy: { joinedAt: 'asc' } } : false,
       sessions: { include: { host: userCard, _count: { select: { attendances: true } } }, orderBy: { startsAt: 'desc' }, take: 100 },
     },
   });
   if (!classroom) throw new AcademyError(404, 'Aula no encontrada');
+  const manageAccess = await canManageAccess(req.user!, classroom.id);
   res.json({
     ...classroom,
+    accessCode: manageAccess ? classroom.accessCode : null,
     seats: await countSeats(classroom.id),
     myRole: role.staffRole ?? role.role,
     can: {
+      manageAccess,
       createSessions: can(req, 'sessions.create'),
       host: can(req, 'sessions.host'),
       viewStudents: showStudents,
@@ -131,6 +134,25 @@ router.get('/classrooms/:id', handle(async (req: StaffRequest, res) => {
       upload: can(req, 'library.upload'),
     },
   });
+}));
+
+// Código para compartir y pedidos de ingreso (docentes con permiso de ver alumnos)
+router.post('/classrooms/:id/code', handle(async (req: StaffRequest, res) => {
+  const id = String(req.params.id);
+  if (!(await canManageAccess(req.user!, id))) throw new AcademyError(403, 'No tenés permiso para gestionar el acceso al aula');
+  const c = await prisma.classroom.findUnique({ where: { id }, select: { name: true, accessCode: true } });
+  if (!c) throw new AcademyError(404, 'Aula no encontrada');
+  const updated = await prisma.classroom.update({ where: { id }, data: { accessCode: await generateAccessCode(c.name) }, select: { accessCode: true } });
+  auditAcademy(req.user!.userId, 'classroom.code.regenerate', 'classroom', id, { from: c.accessCode, to: updated.accessCode });
+  res.json(updated);
+}));
+
+router.post('/enrollments/:id', handle(async (req: StaffRequest, res) => {
+  const e = await prisma.classroomEnrollment.findUnique({ where: { id: String(req.params.id) }, select: { id: true, classroomId: true } });
+  if (!e || !(await canManageAccess(req.user!, e.classroomId))) throw new AcademyError(404, 'Solicitud no encontrada');
+  const action = req.body.action === 'admit' ? 'admit' : req.body.action === 'reject' ? 'reject' : null;
+  if (!action) throw new AcademyError(400, 'Acción inválida');
+  res.json(await resolveAccessRequest(e.id, action, req.user!.userId, !!req.body.ignoreCapacity));
 }));
 
 router.get('/calendar', handle(async (req: StaffRequest, res) => {

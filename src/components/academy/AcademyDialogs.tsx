@@ -68,6 +68,7 @@ export function ClassroomFormDialog({ open, onOpenChange, classroom, maxLiveCap,
       endsAt: classroom?.endsAt ? classroom.endsAt.slice(0, 10) : '',
       scheduleNote: classroom?.scheduleNote ?? '',
       waitlistEnabled: classroom?.waitlistEnabled ?? true,
+      requireApproval: classroom?.requireApproval ?? true,
       status: classroom?.status ?? 'draft',
     });
   }, [open, classroom, maxLiveCap]);
@@ -139,6 +140,10 @@ export function ClassroomFormDialog({ open, onOpenChange, classroom, maxLiveCap,
             <label className="mt-3 flex items-center justify-between gap-3 text-sm">
               <span>Lista de espera cuando se llena</span>
               <Switch checked={!!f.waitlistEnabled} onCheckedChange={(v) => set('waitlistEnabled', v)} />
+            </label>
+            <label className="mt-3 flex items-center justify-between gap-3 text-sm">
+              <span>Aprobar a quien entra con el enlace o código <span className="block text-xs text-slate-500">Como en Meet: el admin o el docente lo admite. Apagado = entra directo.</span></span>
+              <Switch checked={!!f.requireApproval} onCheckedChange={(v) => set('requireApproval', v)} />
             </label>
           </div>
 
