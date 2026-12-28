@@ -30,6 +30,7 @@ export default function PricingPage() {
     const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         fetchPlans();
@@ -38,61 +39,13 @@ export default function PricingPage() {
     const fetchPlans = async () => {
         try {
             setLoading(true);
+            setFailed(false);
             const data = await plansApi.getPublic();
             setPlans(data.filter((p: any) => p.isActive && !p.isCommissionBased));
         } catch (error) {
-            // Mock data for display
-            const mockPlans: SubscriptionPlan[] = [
-                {
-                    id: '1',
-                    name: 'Plan Básico',
-                    tier: 'basic',
-                    description: 'Ideal para pequeños comerciantes empezando.',
-                    price: 80000,
-                    prices: { monthly: 80000, quarterly: 220000, semi_annual: 420000, annual: 800000 },
-                    features: ['Punto de Venta (POS)', 'Tienda Online', 'Gestión de Productos', 'Ventas y Pedidos', 'Pagos con QR OKPOS'],
-                    maxProducts: 100,
-                    hasReports: false,
-                    commissionRate: 0,
-                    isCommissionBased: false,
-                    isActive: true,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                },
-                {
-                    id: '2',
-                    name: 'Plan Estándar',
-                    tier: 'standard',
-                    description: 'Para negocios en crecimiento que necesitan más control.',
-                    price: 120000,
-                    prices: { monthly: 120000, quarterly: 330000, semi_annual: 620000, annual: 1200000 },
-                    features: ['Todo lo del Básico', 'Gestión de Proveedores', 'Gestión de Clientes', 'Gestión de Compras', 'Reportes de Ventas'],
-                    maxProducts: 250,
-                    hasReports: true,
-                    commissionRate: 0,
-                    isCommissionBased: false,
-                    isActive: true,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                },
-                {
-                    id: '3',
-                    name: 'Plan Comercial',
-                    tier: 'commercial',
-                    description: 'Solución completa para empresas establecidas.',
-                    price: 160000,
-                    prices: { monthly: 160000, quarterly: 440000, semi_annual: 830000, annual: 1600000 },
-                    features: ['Todo lo del Estándar', 'Gestión de Caja', 'Reportes Avanzados', 'Soporte 24/7 Personalizado', 'Capacitaciones Exclusivas'],
-                    maxProducts: 500,
-                    hasReports: true,
-                    commissionRate: 0,
-                    isCommissionBased: false,
-                    isActive: true,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                }
-            ];
-            setPlans(mockPlans);
+            // Nunca se muestran precios inventados: si no cargan, se avisa
+            console.error('Error loading plans:', error);
+            setFailed(true);
         } finally {
             setLoading(false);
         }
@@ -109,11 +62,8 @@ export default function PricingPage() {
     };
 
     const getPriceByCycle = (plan: SubscriptionPlan) => {
-        if (billingCycle === 'monthly') return plan.prices.monthly;
-        if (billingCycle === 'quarterly') return plan.prices.quarterly;
-        if (billingCycle === 'semi_annual') return plan.prices.semi_annual;
-        if (billingCycle === 'annual') return plan.prices.annual;
-        return plan.price;
+        // Mismo criterio que el cobro: si el plan no tiene precio para ese período, vale el precio base
+        return (billingCycle !== 'none' && plan.prices?.[billingCycle]) || plan.price;
     };
 
     return (
@@ -159,6 +109,13 @@ export default function PricingPage() {
             {/* Pricing Cards */}
             <section className="pb-24 container mx-auto px-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                    {!plans.length && (
+                        <div className="col-span-full py-16 text-center text-slate-500 dark:text-gray-400">
+                            {loading ? 'Cargando planes…' : failed ? (
+                                <>No pudimos cargar los planes. <button onClick={fetchPlans} className="font-bold text-blue-600 underline">Reintentar</button></>
+                            ) : 'Todavía no hay planes publicados.'}
+                        </div>
+                    )}
                     {plans.map((plan, idx) => {
                         const isStandard = plan.tier === 'standard';
                         const cyclePrice = getPriceByCycle(plan);
@@ -194,7 +151,7 @@ export default function PricingPage() {
                                                     Hasta {plan.maxProducts} productos
                                                 </Badge>
                                             </div>
-                                            {billingCycle === 'annual' && plan.prices.monthly && (
+                                            {billingCycle === 'annual' && plan.prices?.monthly && (
                                                 <p className="text-xs text-green-600 font-medium mt-2">Equivalente a {formatCurrency(Math.round(cyclePrice / 12))}/mes</p>
                                             )}
                                         </div>

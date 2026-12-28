@@ -316,7 +316,7 @@ export default function SellerLayout() {
 
       {/* Main Content */}
       <div className={cn(
-        'flex-1 flex flex-col min-h-screen transition-all duration-250 w-full',
+        'flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-250 w-full',
         'lg:ml-[260px]',
         !sidebarOpen && 'lg:ml-[72px]'
       )}>

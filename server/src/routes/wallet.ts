@@ -2,8 +2,19 @@ import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
 import { sendPushToUser } from '../services/pushService.js';
+import { allowAttempt, clearAttempts } from '../utils/attempts.js';
 
 const router = Router();
+
+/** Compara el PIN con tope de 5 errores cada 15 minutos por usuario (son solo 10.000 combinaciones). */
+const checkPin = async (userId: string, pin: unknown, hash: string): Promise<{ status: number; error: string } | null> => {
+  const key = `pin:${userId}`;
+  if (!allowAttempt(key, 5)) return { status: 429, error: 'Demasiados intentos con el PIN. Esperá 15 minutos.' };
+  const bcrypt = await import('bcryptjs');
+  if (!(await bcrypt.compare(String(pin), hash))) return { status: 400, error: 'PIN incorrecto' };
+  clearAttempts(key);
+  return null;
+};
 
 // Get all transactions (Admin only)
 router.get('/all-transactions', authenticate, authorize('superadmin'), async (req: AuthRequest, res) => {
@@ -513,10 +524,8 @@ router.post('/pin/verify', authenticate, async (req: AuthRequest, res) => {
     if (!wallet) return res.status(404).json({ error: 'Billetera no encontrada' });
     if (!wallet.transactionPin) return res.status(400).json({ error: 'PIN no configurado' });
 
-    const bcrypt = await import('bcryptjs');
-    const isValid = await bcrypt.compare(pin, wallet.transactionPin);
-
-    if (!isValid) return res.status(400).json({ error: 'PIN incorrecto' });
+    const pinError = await checkPin(req.user!.userId, pin, wallet.transactionPin);
+    if (pinError) return res.status(pinError.status).json({ error: pinError.error });
 
     res.json({ message: 'PIN verificado correctamente' });
   } catch (error) {
@@ -539,9 +548,8 @@ router.post('/pin/change', authenticate, async (req: AuthRequest, res) => {
 
     if (wallet.transactionPin) {
       if (!currentPin) return res.status(400).json({ error: 'PIN actual requerido' });
-      const bcrypt = await import('bcryptjs');
-      const isValid = await bcrypt.compare(currentPin, wallet.transactionPin);
-      if (!isValid) return res.status(400).json({ error: 'PIN actual incorrecto' });
+      const pinError = await checkPin(req.user!.userId, currentPin, wallet.transactionPin);
+      if (pinError) return res.status(pinError.status).json({ error: pinError.status === 400 ? 'PIN actual incorrecto' : pinError.error });
     }
 
     const bcrypt = await import('bcryptjs');
@@ -578,9 +586,8 @@ router.post('/transfer', authenticate, async (req: AuthRequest, res) => {
 
     if (fromWallet.transactionPin) {
       if (!pin) return res.status(400).json({ error: 'PIN de transacción requerido' });
-      const bcrypt = await import('bcryptjs');
-      const pinValid = await bcrypt.compare(pin, fromWallet.transactionPin);
-      if (!pinValid) return res.status(400).json({ error: 'PIN incorrecto' });
+      const pinError = await checkPin(req.user!.userId, pin, fromWallet.transactionPin);
+      if (pinError) return res.status(pinError.status).json({ error: pinError.error });
     }
 
     // 2. Check receiver wallet

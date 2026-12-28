@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, UserRole } from '@/types';
-import { authApi, usersApi } from '@/lib/api';
+import { ApiError, authApi, usersApi } from '@/lib/api';
+import { defaultRole, validRole } from '@/lib/access';
+import { markExplicitLogout } from '@/lib/redirect';
+import { useNotificationStore } from './notificationStore';
+import { useWalletStore } from './walletStore';
 
 export interface RegisterData {
   email: string;
@@ -24,6 +28,8 @@ interface AuthState {
   interfaceMode?: string;
   activeRole: UserRole | null;
   isHydrated: boolean;
+  /** 'verified' = el servidor confirmó en esta visita quién es y qué roles tiene (no solo lo guardado en el navegador). */
+  sessionStatus: 'checking' | 'verified' | 'error';
 
   setInterfaceMode: (mode: string) => void;
   setActiveRole: (role: UserRole) => void;
@@ -56,6 +62,12 @@ const clearManagedStore = () => {
   }
 };
 
+// Billetera y notificaciones quedan en memoria: al cambiar de cuenta no pueden pasar a la siguiente persona
+const clearPersonalData = () => {
+  useWalletStore.setState({ wallet: null, transactions: [], error: null });
+  useNotificationStore.setState({ notifications: [], unreadCount: 0 });
+};
+
 const tokenStorage = () => (localStorage.getItem('oscorp-token') ? localStorage : sessionStorage);
 
 /** Nombre de la tienda que el superadmin está gestionando, o null si no está en ese modo. */
@@ -75,9 +87,14 @@ export const useAuthStore = create<AuthState>()(
       interfaceMode: 'OSCORP',
       activeRole: null,
       isHydrated: false,
+      sessionStatus: 'checking',
 
       setInterfaceMode: (mode: string) => set({ interfaceMode: mode }),
-      setActiveRole: (role: UserRole) => set({ activeRole: role }),
+      // Nunca se activa un rol que la cuenta no tiene
+      setActiveRole: (role: UserRole) => {
+        const { user } = get();
+        set({ activeRole: user ? validRole(role, user.roles) : role });
+      },
 
       login: async (email: string, password: string, remember: boolean = false) => {
         set({ isLoading: true, error: null });
@@ -85,6 +102,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await authApi.login(email, password);
           clearManagedStore();
+          clearPersonalData();
 
           // Save token based on remember preference
           if (remember) {
@@ -95,18 +113,12 @@ export const useAuthStore = create<AuthState>()(
             localStorage.removeItem('oscorp-token');
           }
 
-          // Determine initial active role
-          const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
-            response.user.roles.includes('academic') ? 'academic' :
-            response.user.roles.includes('seller') ? 'seller' :
-            response.user.roles.includes('client') ? 'client' :
-            response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
-
           set({
             user: response.user,
             isAuthenticated: true,
             token: response.token,
-            activeRole: initialRole,
+            activeRole: defaultRole(response.user.roles),
+            sessionStatus: 'verified',
             isLoading: false,
             error: null
           });
@@ -126,6 +138,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await authApi.loginWithGoogle(credential, role);
           clearManagedStore();
+          clearPersonalData();
 
           if (remember) {
             localStorage.setItem('oscorp-token', response.token);
@@ -135,17 +148,12 @@ export const useAuthStore = create<AuthState>()(
             localStorage.removeItem('oscorp-token');
           }
 
-          const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
-            response.user.roles.includes('academic') ? 'academic' :
-            response.user.roles.includes('seller') ? 'seller' :
-            response.user.roles.includes('client') ? 'client' :
-            response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
-
           set({
             user: response.user,
             isAuthenticated: true,
             token: response.token,
-            activeRole: initialRole,
+            activeRole: defaultRole(response.user.roles),
+            sessionStatus: 'verified',
             isLoading: false,
             error: null
           });
@@ -164,22 +172,18 @@ export const useAuthStore = create<AuthState>()(
 
         try {
           const response = await authApi.register(data);
+          clearManagedStore();
+          clearPersonalData();
 
           // Save token
           localStorage.setItem('oscorp-token', response.token);
-
-          // Determine initial active role
-          const initialRole = response.user.roles.includes('superadmin') ? 'superadmin' :
-            response.user.roles.includes('academic') ? 'academic' :
-            response.user.roles.includes('seller') ? 'seller' :
-            response.user.roles.includes('client') ? 'client' :
-            response.user.roles.includes('ingenio') ? 'ingenio' : 'client';
 
           set({
             user: response.user,
             isAuthenticated: true,
             token: response.token,
-            activeRole: initialRole,
+            activeRole: defaultRole(response.user.roles),
+            sessionStatus: 'verified',
             isLoading: false,
             error: null
           });
@@ -194,6 +198,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        markExplicitLogout();
+        clearPersonalData();
         localStorage.removeItem('oscorp-token');
         sessionStorage.removeItem('oscorp-token');
         clearManagedStore();
@@ -202,6 +208,7 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           token: null,
           activeRole: null,
+          sessionStatus: 'checking',
           error: null
         });
       },
@@ -258,21 +265,21 @@ export const useAuthStore = create<AuthState>()(
 
         try {
           const user = await authApi.getMe();
+          // Si mientras tanto se cambió de cuenta, esta respuesta ya no vale
+          if ((localStorage.getItem('oscorp-token') || sessionStorage.getItem('oscorp-token')) !== token) return;
           set({
             user,
             isAuthenticated: true,
-            activeRole: get().activeRole || (user.roles.includes('superadmin') ? 'superadmin' :
-              user.roles.includes('academic') ? 'academic' :
-              user.roles.includes('seller') ? 'seller' :
-              user.roles.includes('client') ? 'client' :
-              user.roles.includes('ingenio') ? 'ingenio' : 'client'),
+            // El rol guardado en el navegador puede ser de otra cuenta: solo vale si esta lo tiene
+            activeRole: validRole(get().activeRole, user.roles),
+            sessionStatus: 'verified',
             error: null
           });
         } catch (error: any) {
-          const errorMessage = error.message || '';
-          
-          // Only clear session if it's explicitly an auth error
-          if (errorMessage.includes('401') || errorMessage.includes('403') || errorMessage.includes('inválido') || errorMessage.includes('expirado')) {
+          if ((localStorage.getItem('oscorp-token') || sessionStorage.getItem('oscorp-token')) !== token) return;
+          // La sesión se cierra solo si el servidor la rechazó (vencida, cuenta desactivada o eliminada)
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+            clearPersonalData();
             localStorage.removeItem('oscorp-token');
             sessionStorage.removeItem('oscorp-token');
             set({
@@ -283,8 +290,8 @@ export const useAuthStore = create<AuthState>()(
               isHydrated: true
             });
           } else {
-            // For other errors (network, etc), we keep the current session
-            set({ isHydrated: true });
+            // Sin conexión o servidor caído: se conserva la sesión, pero sin confirmar
+            set({ isHydrated: true, sessionStatus: get().sessionStatus === 'verified' ? 'verified' : 'error' });
           }
         }
       },
@@ -299,7 +306,7 @@ export const useAuthStore = create<AuthState>()(
           const response = await authApi.addRole(role);
           if (response && response.user) {
             if (response.token) {
-              localStorage.setItem('oscorp-token', response.token);
+              tokenStorage().setItem('oscorp-token', response.token);
             }
             set({ 
               user: response.user, 

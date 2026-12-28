@@ -886,6 +886,7 @@ router.post('/upgrade-to-client', authenticate, async (req: AuthRequest, res) =>
       include: { wallet: true }
     });
 
+    invalidateUserActiveCache(userId);
     const { password: _, ...safeUser } = updatedUser;
     res.json(safeUser);
   } catch (error) {

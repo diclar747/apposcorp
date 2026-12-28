@@ -21,6 +21,20 @@ export const setPostLoginRedirect = (path: string) => {
   }
 };
 
+// Al tocar "Cerrar sesión" no se guarda a dónde volver: el próximo que entre en este navegador puede ser otra persona.
+// Vive solo en memoria: al recargar, o al llegar al login, se olvida.
+let explicitLogout = false;
+export const markExplicitLogout = () => {
+  explicitLogout = true;
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // almacenamiento no disponible
+  }
+};
+export const clearExplicitLogout = () => { explicitLogout = false; };
+export const wasExplicitLogout = () => explicitLogout;
+
 /** Devuelve (y borra) el destino guardado, priorizando ?redirect= de la URL. */
 export const consumePostLoginRedirect = (fromQuery?: string | null): string | null => {
   let stored: string | null = null;

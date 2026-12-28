@@ -10,21 +10,13 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores';
+import { homeForRole } from '@/lib/access';
 
 const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated, activeRole } = useAuthStore();
 
-  const getDashboardPath = () => {
-    switch (activeRole) {
-      case 'superadmin': return '/admin';
-      case 'academic': return '/capacitador';
-      case 'seller': return '/vendedor';
-      case 'ingenio': return '/ingenio';
-      case 'client': return '/app';
-      default: return '/';
-    }
-  };
+  const getDashboardPath = () => (isAuthenticated ? homeForRole(activeRole) : '/');
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">

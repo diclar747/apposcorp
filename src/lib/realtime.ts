@@ -15,3 +15,11 @@ export const getRealtime = (): Socket | null => {
   socket = io({ path: '/api/socket.io', auth: { token }, transports: ['websocket', 'polling'], reconnectionDelayMax: 10_000 });
   return socket;
 };
+
+/** Al cerrar sesión o cambiar de cuenta: corta la conexión de la cuenta anterior para no seguir recibiendo sus avisos. */
+export const closeStaleRealtime = () => {
+  if (!socket || getToken() === socketToken) return;
+  socket.disconnect();
+  socket = null;
+  socketToken = null;
+};

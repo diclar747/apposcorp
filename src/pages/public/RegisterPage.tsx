@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { authApi } from '@/lib/api';
 import { consumePostLoginRedirect } from '@/lib/redirect';
+import { canOpenPath, homeFor } from '@/lib/access';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -89,19 +90,9 @@ export default function RegisterPage() {
   const handleGoogleSuccess = () => {
     toast.success('¡Cuenta creada con Google!');
     setTimeout(() => {
+      const roles = useAuthStore.getState().user?.roles ?? [];
       const target = consumePostLoginRedirect(null);
-      if (target) {
-        navigate(target, { replace: true });
-        return;
-      }
-      const currentUser = useAuthStore.getState().user;
-      if (currentUser?.roles.includes('seller')) {
-        navigate('/vendedor');
-      } else if (currentUser?.roles.includes('ingenio')) {
-        navigate('/ingenio');
-      } else {
-        navigate('/app');
-      }
+      navigate(target && canOpenPath(target, roles) ? target : homeFor(roles), { replace: true });
     }, 300);
   };
 

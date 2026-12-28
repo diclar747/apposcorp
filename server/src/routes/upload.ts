@@ -27,16 +27,28 @@ const storage = multer.diskStorage({
   }
 });
 
+// Solo imágenes y PDF: un .html subido se abriría dentro de oscorp.com.py y podría robar la sesión de quien lo abra
+const ALLOWED: Record<string, RegExp> = {
+  'image/jpeg': /\.jpe?g$/i,
+  'image/png': /\.png$/i,
+  'image/webp': /\.webp$/i,
+  'image/gif': /\.gif$/i,
+  'image/heic': /\.heic$/i,
+  'image/heif': /\.heif$/i,
+  'application/pdf': /\.pdf$/i,
+};
+
 const upload = multer({ 
   storage,
-  limits: { fileSize: 20 * 1024 * 1024 } // 20MB
+  limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
+  fileFilter: (_req, file, cb) => cb(null, !!ALLOWED[file.mimetype]?.test(file.originalname)),
 });
 
 // @ts-ignore - Multer adds file to request
 router.post('/', authenticate, upload.single('file'), (req: any, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No se subió ningún archivo' });
+      return res.status(400).json({ error: 'Subí una imagen (JPG, PNG, WebP, GIF, HEIC) o un PDF' });
     }
 
     const fileUrl = `/api/uploads/${req.file.filename}`;

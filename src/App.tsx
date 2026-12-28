@@ -7,6 +7,8 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { GlobalPaywall } from '@/components/ingenio/GlobalPaywall';
 import { MaintenanceOverlay } from '@/components/shared/MaintenanceOverlay';
 import { PageLoader } from '@/components/shared/PageLoader';
+import { ACADEMIC_ROLES, ADMIN_ROLES, SELLER_ROLES } from '@/lib/access';
+import { currentTokenUserId } from '@/lib/session';
 
 // Layouts
 import AdminLayout from '@/layouts/AdminLayout';
@@ -27,6 +29,7 @@ const PresentacionE1 = lazy(() => import('@/pages/public/PresentacionE1'));
 const PresentacionE2 = lazy(() => import('@/pages/public/PresentacionE2'));
 const ForgotPasswordPage = lazy(() => import('@/pages/public/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('@/pages/public/ResetPasswordPage'));
+const OpenStorePage = lazy(() => import('@/pages/public/OpenStorePage'));
 const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage'));
 
 // Admin Pages
@@ -131,7 +134,7 @@ const IngenioCourseDetail = lazy(() => import('@/pages/ingenio/CourseDetail'));
 const IngenioProfile = lazy(() => import('@/pages/ingenio/Profile'));
 
 function App() {
-  const { fetchCurrentUser, isHydrated, activeRole, user } = useAuthStore();
+  const { fetchCurrentUser, isHydrated, user } = useAuthStore();
   const { fetchSettings, settings } = useSettingsStore();
 
   useEffect(() => {
@@ -139,19 +142,32 @@ function App() {
     fetchSettings();
   }, [fetchCurrentUser, fetchSettings]);
 
+  // Si en otra pestaña se cerró la sesión o entró otra cuenta, esta pestaña no puede seguir mostrando el panel anterior
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'oscorp-token') return;
+      const shown = useAuthStore.getState().user?.id;
+      if (shown && currentTokenUserId() !== shown) window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   // Avisos al instante: el servidor avisa por tiempo real y la campanita se actualiza sin esperar el sondeo
   useEffect(() => {
     if (!user?.id) return;
     let disposed = false;
     let off: (() => void) | undefined;
-    import('@/lib/realtime').then(({ getRealtime }) => {
+    let closeStale: (() => void) | undefined;
+    import('@/lib/realtime').then(({ getRealtime, closeStaleRealtime }) => {
+      closeStale = closeStaleRealtime;
       const socket = getRealtime();
       if (disposed || !socket) return;
       const refresh = () => { useNotificationStore.getState().fetchNotifications(); };
       socket.on('notification:new', refresh);
       off = () => { socket.off('notification:new', refresh); };
     }).catch(() => {});
-    return () => { disposed = true; off?.(); };
+    return () => { disposed = true; off?.(); closeStale?.(); };
   }, [user?.id]);
 
   // Afiliados: los clics hechos antes de iniciar sesión en este navegador quedan asociados al usuario
@@ -171,7 +187,7 @@ function App() {
   }, [isHydrated]);
 
   const isMaintenanceActive = settings.maintenance_mode === 'true';
-  const isAdmin = activeRole === 'superadmin';
+  const isAdmin = !!user?.roles?.includes('superadmin');
 
   if (!isHydrated) return null;
 
@@ -227,7 +243,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/admin"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
+            <ProtectedRoute allowedRoles={ADMIN_ROLES} verified>
               <AdminLayout />
             </ProtectedRoute>
           }
@@ -244,6 +260,8 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route path="creditos" element={<AdminCredits />} />
           <Route path="reportes" element={<AdminReports />} />
           <Route path="ingenio" element={<AdminIngenio />} />
+          {/* Los avisos "Solicitud de acceso a curso" apuntan a /admin/cursos: los cursos se administran en Ingenio */}
+          <Route path="cursos" element={<Navigate to="/admin/ingenio" replace />} />
           <Route path="ingenio/materiales" element={<AdminIngenioMaterials />} />
           <Route path="ingenio/suscripciones" element={<AdminIngenioSubscriptions />} />
           <Route path="academia" element={<AdminAcademyDashboard />} />
@@ -267,7 +285,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/vendedor"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
+            <ProtectedRoute allowedRoles={SELLER_ROLES} denied={<OpenStorePage />}>
               <SellerLayout />
             </ProtectedRoute>
           }
@@ -296,7 +314,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
           <Route
           path="/app"
           element={
-            <ProtectedRoute allowedRoles={['superadmin', 'seller', 'client', 'ingenio', 'academic']}>
+            <ProtectedRoute>
               <ClientLayout />
             </ProtectedRoute>
           }
@@ -333,7 +351,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         <Route
           path="/ingenio"
           element={
-            <ProtectedRoute allowedRoles={['ingenio', 'client', 'seller', 'superadmin', 'academic']}>
+            <ProtectedRoute>
               <IngenioLayout />
             </ProtectedRoute>
           }
@@ -361,7 +379,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         <Route
           path="/aula/:code"
           element={
-            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+            <ProtectedRoute>
               <AulaJoin />
             </ProtectedRoute>
           }
@@ -371,7 +389,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         <Route
           path="/vivo/:sessionId"
           element={
-            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+            <ProtectedRoute>
               <LiveClassRoom />
             </ProtectedRoute>
           }
@@ -381,7 +399,7 @@ function AppContent({ isMaintenanceActive, isAdmin }: { isMaintenanceActive: boo
         <Route
           path="/capacitador"
           element={
-            <ProtectedRoute allowedRoles={['academic', 'superadmin', 'client', 'seller', 'ingenio']}>
+            <ProtectedRoute allowedRoles={ACADEMIC_ROLES}>
               <AcademicLayout />
             </ProtectedRoute>
           }

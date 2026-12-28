@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
+import { pick } from '../utils/pick.js';
 
 const router = Router();
 
@@ -103,7 +104,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res) => {
 
         const updatedSupplier = await prisma.supplier.update({
             where: { id },
-            data: req.body,
+            data: pick(req.body, ['name', 'contactName', 'email', 'phone', 'address', 'taxId', 'paymentTerms', 'notes', 'isActive']),
         });
 
         res.json(updatedSupplier);

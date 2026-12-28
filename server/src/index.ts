@@ -98,13 +98,23 @@ app.use(cors({
 
 app.use(express.json({ limit: '5mb' }));
 
+// Red de seguridad: estos campos nunca salen por la API, aunque una consulta traiga al usuario o la billetera enteros
+const SECRET_FIELDS = new Set(['password', 'transactionPin', 'resetToken', 'resetTokenExpires', 'verificationToken', 'verificationTokenExpires', 'googleId']);
+app.set('json replacer', (key: string, value: unknown) => (SECRET_FIELDS.has(key) ? undefined : value));
+
 // Serve uploaded files statically (local dev only, Vercel uses /tmp)
 const uploadsDir = process.env.NODE_ENV === 'production'
   ? path.join(os.tmpdir(), 'uploads')
   : path.join(process.cwd(), 'server', 'uploads');
 // Los documentos de créditos son personales: nunca públicos (se sirven por /api/credits/documents/file/:nombre)
 app.use('/api/uploads/documents', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
-app.use('/api/uploads', express.static(uploadsDir));
+// Un archivo subido nunca se ejecuta como página del sitio: solo imágenes y PDF se muestran, el resto se descarga
+app.use('/api/uploads', express.static(uploadsDir, {
+  setHeaders: (res, filePath) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!/\.(jpe?g|png|webp|gif|heic|heif|pdf)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
+  },
+}));
 
 // Health check
 app.get('/health', (req, res) => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock, ArrowRight, Store, User, Shield, BookOpen } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuthStore, useSettingsStore } from '@/stores';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { GoogleSignInButton } from '@/components/shared/GoogleSignInButton';
-import { consumePostLoginRedirect } from '@/lib/redirect';
+import { clearExplicitLogout, consumePostLoginRedirect } from '@/lib/redirect';
+import { canOpenPath, homeFor } from '@/lib/access';
 
 const loginSchema = z.object({
   email: z.string().email('Formato de email inválido'),
@@ -22,13 +23,6 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-const quickLogins = [
-  { email: 'admin@oscorp.com', password: 'admin123', roles: ['superadmin'], label: 'Admin', icon: Shield, color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' },
-  { email: 'vendedor1@oscorp.com', password: 'seller123', roles: ['seller'], label: 'Comerciante', icon: Store, color: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
-  { email: 'cliente1@oscorp.com', password: 'client123', roles: ['client'], label: 'Usuarios', icon: User, color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
-  { email: 'estudiante1@oscorp.com', password: 'student123', roles: ['ingenio'], label: 'Ingenio Millonario', icon: BookOpen, color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' },
-];
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -43,15 +37,17 @@ export default function LoginPage() {
    const { settings } = useSettingsStore();
   const hasVerified = useRef(false);
 
-  // Si llegó desde una página (producto, tienda, checkout), vuelve ahí después del login
-  const goToRedirect = () => {
+  // El "cerrar sesión" anterior ya cumplió su función: desde acá, volver a la página de origen funciona normal
+  useEffect(() => { clearExplicitLogout(); }, []);
+
+  // Vuelve a la página de donde vino (producto, tienda, checkout) solo si ESTA cuenta puede abrirla; si no, a su panel
+  const goAfterLogin = () => {
+    const roles = useAuthStore.getState().user?.roles ?? [];
     const target = consumePostLoginRedirect(searchParams.get('redirect'));
-    if (!target) return false;
-    navigate(target, { replace: true });
-    return true;
+    navigate(target && canOpenPath(target, roles) ? target : homeFor(roles), { replace: true });
   };
 
-  const { register, handleSubmit, formState: { errors }, setValue } = useForm<LoginFormValues>({
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' }
   });
@@ -91,24 +87,7 @@ export default function LoginPage() {
     if (success) {
       toast.success('¡Bienvenido de vuelta!');
 
-      // Redirect based on role
-      setTimeout(() => {
-        if (goToRedirect()) return;
-        const currentUser = useAuthStore.getState().user;
-        if (currentUser?.roles.includes('superadmin')) {
-          navigate('/admin');
-        } else if (currentUser?.roles.includes('academic')) {
-          navigate('/capacitador');
-        } else if (currentUser?.roles.includes('seller')) {
-          navigate('/vendedor');
-        } else if (currentUser?.roles.includes('client')) {
-          navigate('/app');
-        } else if (currentUser?.roles.includes('ingenio')) {
-          navigate('/ingenio');
-        } else {
-          navigate('/app');
-        }
-      }, 500);
+      setTimeout(goAfterLogin, 500);
     } else {
       // Atrapar el error descriptivo que guardó Zustand al fallar la petición
       const authError = useAuthStore.getState().error;
@@ -123,23 +102,7 @@ export default function LoginPage() {
 
   const handleGoogleSuccess = () => {
     toast.success('¡Bienvenido!');
-    setTimeout(() => {
-      if (goToRedirect()) return;
-      const currentUser = useAuthStore.getState().user;
-      if (currentUser?.roles.includes('superadmin')) {
-        navigate('/admin');
-      } else if (currentUser?.roles.includes('academic')) {
-        navigate('/capacitador');
-      } else if (currentUser?.roles.includes('seller')) {
-        navigate('/vendedor');
-      } else if (currentUser?.roles.includes('client')) {
-        navigate('/app');
-      } else if (currentUser?.roles.includes('ingenio')) {
-        navigate('/ingenio');
-      } else {
-        navigate('/app');
-      }
-    }, 300);
+    setTimeout(goAfterLogin, 300);
   };
 
   const handleResendVerification = async () => {
@@ -153,39 +116,6 @@ export default function LoginPage() {
     } finally {
       setResendingVerification(false);
     }
-  };
-
-  const handleQuickLogin = async (email: string, password: string) => {
-    setValue('email', email);
-    setValue('password', password);
-    
-    setIsLoading(true);
-    const success = await login(email, password, rememberMe);
-
-    if (success) {
-      toast.success('¡Bienvenido de vuelta!');
-      setTimeout(() => {
-        if (goToRedirect()) return;
-        const currentUser = useAuthStore.getState().user;
-        if (currentUser?.roles.includes('superadmin')) {
-          navigate('/admin');
-        } else if (currentUser?.roles.includes('academic')) {
-          navigate('/capacitador');
-        } else if (currentUser?.roles.includes('seller')) {
-          navigate('/vendedor');
-        } else if (currentUser?.roles.includes('client')) {
-          navigate('/app');
-        } else if (currentUser?.roles.includes('ingenio')) {
-          navigate('/ingenio');
-        } else {
-          navigate('/app');
-        }
-      }, 500);
-    } else {
-      const authError = useAuthStore.getState().error;
-      toast.error(authError || 'Error con el acceso rápido');
-    }
-    setIsLoading(false);
   };
 
   return (

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
-import { verifyToken } from '../utils/jwt.js';
+import { getOptionalUser } from './auth.js';
 
 export const checkMaintenanceMode = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -21,18 +21,9 @@ export const checkMaintenanceMode = async (req: Request, res: Response, next: Ne
         });
 
         if (maintenanceSetting?.value === 'true') {
-            // Try to see if user is superadmin
-            const token = req.headers.authorization?.split(' ')[1];
-            if (token) {
-                try {
-                    const decoded = verifyToken(token);
-                    if (decoded && decoded.roles.includes('superadmin')) {
-                        return next();
-                    }
-                } catch (e) {
-                    // Invalid token, treat as guest
-                }
-            }
+            // Solo el superadmin sigue entrando (con sus roles actuales, no los que tenía al iniciar sesión)
+            const user = await getOptionalUser(req);
+            if (user?.roles.includes('superadmin')) return next();
 
             return res.status(503).json({
                 error: 'MAINTENANCE_MODE',

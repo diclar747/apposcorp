@@ -5,8 +5,9 @@ import crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { prisma } from '../utils/prisma.js';
 import { generateToken } from '../utils/jwt.js';
-import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
-import { createUserAccount, sanitizeRoles, validatePassword, PUBLIC_ROLES } from '../services/userService.js';
+import { authenticate, authorize, AuthRequest, invalidateUserActiveCache } from '../middleware/auth.js';
+import { createUserAccount, ensureWallet, sanitizeRoles, validatePassword, PUBLIC_ROLES } from '../services/userService.js';
+import { allowAttempt, clearAttempts, clientIp } from '../utils/attempts.js';
 import { generateStoreSlug } from '../utils/slug.js';
 import { expireTrials, newSellerPlanData } from '../services/trialService.js';
 
@@ -125,6 +126,12 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'El email y la contraseña son obligatorios' });
     }
 
+    // Por cuenta y conexión: así nadie puede dejar afuera al dueño desde otro lado
+    const attemptKey = `login:${String(email).trim().toLowerCase()}:${clientIp(req)}`;
+    if (!allowAttempt(attemptKey, 10)) {
+      return res.status(429).json({ error: 'Demasiados intentos. Esperá 15 minutos o recuperá tu contraseña.' });
+    }
+
     const user = await findUserWithRelations({ email });
 
     // 1. Mensaje Genérico: Evitamos enumeración de usarios
@@ -138,6 +145,8 @@ router.post('/login', async (req, res) => {
     if (!isValidPassword) {
       return res.status(401).json({ error: 'Credenciales incorrectas' });
     }
+
+    clearAttempts(attemptKey);
 
     // Checking status AFTER password match to prevent certain timing attacks
     if (!user.isActive) {
@@ -345,9 +354,22 @@ router.post('/google', async (req, res) => {
         if (existingByEmail.roles.includes('superadmin')) {
           return res.status(403).json({ error: 'Esta cuenta debe iniciar sesión con usuario y contraseña.' });
         }
+        // Si la cuenta nunca verificó el correo, la pudo haber creado otra persona con un email ajeno:
+        // su contraseña deja de servir. El dueño real (Google lo confirma) puede poner la suya con "Olvidé mi contraseña".
+        const unverified = !existingByEmail.isVerified;
         await prisma.user.update({
           where: { id: existingByEmail.id },
-          data: { googleId, isVerified: true },
+          data: {
+            googleId,
+            isVerified: true,
+            ...(unverified ? {
+              password: await hash(crypto.randomBytes(32).toString('hex'), 10),
+              verificationToken: null,
+              verificationTokenExpires: null,
+              resetToken: null,
+              resetTokenExpires: null,
+            } : {}),
+          },
         });
         user = await findUserWithRelations({ id: existingByEmail.id });
       } else {
@@ -674,7 +696,8 @@ router.post('/add-role', authenticate, async (req: AuthRequest, res) => {
 
     // Check if user already has role
     if (user.roles.includes(role)) {
-      return res.json(user); // Already has it
+      const token = generateToken({ userId: user.id, email: user.email, roles: user.roles, impersonatedBy: req.user!.impersonatedBy });
+      return res.json({ token, user }); // Ya lo tenía
     }
 
     const updatedRoles = [...user.roles, role];
@@ -688,11 +711,32 @@ router.post('/add-role', authenticate, async (req: AuthRequest, res) => {
     // Also change initialInterface to the new one so when they login next, they enter the newly added interface? 
     // Wait, the prompt says "si tiene ambos roles: Llevarlo a la initialInterface guardada". So we leave initialInterface as is, but later on login they could switch it.
 
+    // Abrir tienda con una cuenta existente: necesita su perfil de vendedor (y la prueba gratis, si está activa)
+    if (role === 'seller' && !user.sellerProfile) {
+      const storeName = `${user.firstName}'s Store`;
+      updateData.sellerProfile = {
+        create: {
+          storeName,
+          storeSlug: await generateStoreSlug(storeName),
+          description: '',
+          address: user.address || '',
+          phone: user.phone || '',
+          email: user.email,
+          whatsappNumber: user.phone || '',
+          ...(await newSellerPlanData()),
+        },
+      };
+      if (!user.wallet) await ensureWallet(user.id);
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: updateData,
       include: { wallet: true, virtualCard: true, sellerProfile: { include: { plan: true } }, bankData: true }
     });
+
+    // Que el próximo pedido ya vea el rol nuevo (si no, tarda hasta 30 s y el panel recién abierto daría 403)
+    invalidateUserActiveCache(user.id);
 
     // If we just created the wallet for 'client', create virtual card too
     if (role === 'client' && !user.wallet && updatedUser.wallet) {

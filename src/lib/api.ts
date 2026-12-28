@@ -5,6 +5,16 @@ const API_URL = '/api';
 // Helper to get token
 const getToken = () => localStorage.getItem('oscorp-token') || sessionStorage.getItem('oscorp-token');
 
+/** Error de la API con su código HTTP (401 = sesión inválida, 403 = sin permiso, etc.). */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 // Generic fetch with auth
 export async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const token = getToken();
@@ -30,7 +40,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-    throw new Error(error.details || error.error || `HTTP ${response.status}`);
+    throw new ApiError(error.details || error.error || `HTTP ${response.status}`, response.status);
   }
 
   return response.json();
@@ -188,7 +198,7 @@ export const plansApi = {
     fetchWithAuth(`/plans/${id}`, {
       method: 'DELETE',
     }),
-  getPublic: () => fetchWithAuth('/plans/public'),
+  getPublic: () => fetchWithAuth('/plans'),
 };
 
 // Products API
