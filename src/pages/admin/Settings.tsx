@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Save, Globe, Shield, Bell, Wrench, RefreshCw, Mail, Phone, MapPin, BookOpen, ArrowRight, Lock, Eye, EyeOff, Store } from 'lucide-react';
+import { Save, Globe, Shield, Bell, Wrench, RefreshCw, Mail, Phone, MapPin, BookOpen, ArrowRight, Lock, Eye, EyeOff, Store, Percent } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -100,6 +100,8 @@ export default function AdminSettings() {
             setLoading(false);
         }
     };
+
+    const rateExample = Number(getSettingValue('credit_interest_rate', '0')) || 3;
 
     if (loading) return (
         <div className="flex items-center justify-center p-20">
@@ -253,6 +255,38 @@ export default function AdminSettings() {
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 0 = sin prueba (el vendedor nuevo queda bloqueado hasta tener plan). Aplica solo a registros nuevos; no cambia las tiendas existentes. Recordá guardar los cambios.
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="mt-6">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <Percent className="w-5 h-5 text-blue-500" />
+                                Interés de los créditos
+                            </CardTitle>
+                            <CardDescription>
+                                Se aplica a las solicitudes nuevas o editadas. No cambia los créditos ya aprobados.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <Label htmlFor="credit_interest_rate">Interés mensual (%)</Label>
+                            <Input
+                                id="credit_interest_rate"
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                max={100}
+                                step="0.1"
+                                className="w-28"
+                                value={getSettingValue('credit_interest_rate', '0')}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    updateLocalSetting('credit_interest_rate', v === '' ? '' : String(Math.min(100, Math.max(0, Number(v) || 0))), 'general', true);
+                                }}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                0 = sin interés. Es interés simple por mes: con {rateExample}%, un crédito de Gs. 1.000.000 en 6 cuotas se paga Gs. {Math.round(1000000 * (1 + (rateExample * 6) / 100)).toLocaleString('es-PY')} en total. Recordá guardar los cambios.
                             </p>
                         </CardContent>
                     </Card>

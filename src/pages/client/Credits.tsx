@@ -5,6 +5,7 @@ import {
   Camera, X, Pencil, Trash2, Ban, FileText, TrendingUp, Sparkles
 } from 'lucide-react';
 import { creditsApi } from '@/lib/api';
+import { useSettingsStore } from '@/stores';
 import { formatCurrency, formatDate, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -71,6 +72,12 @@ export default function ClientCredits() {
   const activeCredits = credits.filter((c: any) => c.status === 'active');
   const pendingCredits = credits.filter((c: any) => c.status === 'pending');
   const completedCredits = credits.filter((c: any) => c.status === 'completed');
+
+  // Solo para mostrar: el interés que vale lo calcula el servidor con la misma fórmula
+  const monthlyRate = Number(useSettingsStore((s) => s.settings.credit_interest_rate)) || 0;
+  const formAmount = parseFloat(requestForm.amount) || 0;
+  const formInstallments = parseInt(requestForm.installments);
+  const formTotal = formAmount * (1 + (monthlyRate * formInstallments) / 100);
 
   // ─── Handlers ───────────────────────────────────────────────────
 
@@ -510,7 +517,15 @@ export default function ClientCredits() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-[10px] text-muted-foreground/50 font-bold uppercase tracking-[0.15em]">Cuotas:</span>
-                    <span className="font-bold text-sm">{requestForm.installments}x de {formatCurrency(parseFloat(requestForm.amount) / parseInt(requestForm.installments))}</span>
+                    <span className="font-bold text-sm">{requestForm.installments}x de {formatCurrency(formTotal / formInstallments)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-muted-foreground/50 font-bold uppercase tracking-[0.15em]">Interés:</span>
+                    <span className="font-bold text-sm">{monthlyRate > 0 ? `${monthlyRate.toLocaleString('es-PY')}% mensual` : 'Sin interés'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-muted-foreground/50 font-bold uppercase tracking-[0.15em]">Total a pagar:</span>
+                    <span className="font-black text-sm">{formatCurrency(formTotal)}</span>
                   </div>
                 </div>
               )}

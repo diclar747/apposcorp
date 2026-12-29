@@ -318,10 +318,10 @@ export const walletApi = {
       method: 'PATCH',
       body: JSON.stringify({ design }),
     }),
-  withdraw: (amount: number, description?: string) =>
+  withdraw: (amount: number, description: string, pin: string) =>
     fetchWithAuth('/wallet/withdraw', {
       method: 'POST',
-      body: JSON.stringify({ amount, description }),
+      body: JSON.stringify({ amount, description, pin }),
     }),
   getAllTransactions: () => fetchWithAuth('/wallet/all-transactions'),
   approveWithdrawal: (id: string) =>

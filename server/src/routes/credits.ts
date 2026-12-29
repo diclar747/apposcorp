@@ -7,6 +7,8 @@ import crypto from 'crypto';
 import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
 import { sendPushToUser } from '../services/pushService.js';
+import { buildCreditPlan } from '../services/creditService.js';
+import { ensureWallet } from '../services/userService.js';
 
 // Configure multer for document uploads - use /tmp on Vercel, local uploads dir otherwise
 const uploadsDir = process.env.NODE_ENV === 'production'
@@ -116,42 +118,11 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
 // Create credit request
 router.post('/', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { amount, concept, installments, interestRate = 0 } = req.body;
-
-    if (amount <= 0 || installments <= 0) {
-      return res.status(400).json({ error: 'Valores inválidos' });
-    }
-
-    const totalInterest = (amount * interestRate * installments) / 100;
-    const totalToPay = amount + totalInterest;
-    const installmentAmount = totalToPay / installments;
-
-    const paymentSchedule = [];
-    const today = new Date();
-    for (let i = 1; i <= installments; i++) {
-      const dueDate = new Date(today);
-      dueDate.setMonth(dueDate.getMonth() + i);
-      paymentSchedule.push({
-        installmentNumber: i,
-        dueDate,
-        amount: installmentAmount,
-        principal: amount / installments,
-        interest: totalInterest / installments,
-      });
-    }
+    const { plan, error } = await buildCreditPlan(req.body);
+    if (!plan) return res.status(400).json({ error });
 
     const credit = await prisma.credit.create({
-      data: {
-        userId: req.user!.userId,
-        amount,
-        concept,
-        installments,
-        installmentAmount,
-        totalToPay,
-        interestRate,
-        status: 'pending',
-        paymentSchedule: { create: paymentSchedule },
-      },
+      data: { ...plan, userId: req.user!.userId, status: 'pending' },
       include: { paymentSchedule: true },
     });
 
@@ -168,42 +139,34 @@ router.patch('/:id/approve', authenticate, authorize('superadmin'), async (req: 
     const id = req.params.id as string;
 
     const result = await prisma.$transaction(async (tx) => {
-      const credit = await tx.credit.update({
-        where: { id },
+      // Solo un pedido pendiente, y una sola vez: un doble clic acreditaría la plata dos veces
+      const { count } = await tx.credit.updateMany({
+        where: { id, status: 'pending' },
+        data: { status: 'active', approvedBy: req.user!.userId, approvedAt: new Date() },
+      });
+      if (!count) return null;
+      const credit = await tx.credit.findUniqueOrThrow({ where: { id } });
+
+      const wallet = await ensureWallet(credit.userId, tx);
+      await tx.wallet.update({
+        where: { id: wallet.id },
         data: {
-          status: 'active',
-          approvedBy: req.user!.userId,
-          approvedAt: new Date(),
+          balance: { increment: credit.amount },
+          totalIn: { increment: credit.amount },
         },
-        include: { user: true },
       });
 
-      // Add money to user's wallet
-      const wallet = await tx.wallet.findUnique({
-        where: { userId: credit.userId },
+      await tx.transaction.create({
+        data: {
+          walletId: wallet.id,
+          userId: credit.userId,
+          type: 'credit',
+          amount: credit.amount,
+          description: `Crédito aprobado: ${credit.concept}`,
+          status: 'completed',
+          relatedCreditId: credit.id,
+        },
       });
-
-      if (wallet) {
-        await tx.wallet.update({
-          where: { id: wallet.id },
-          data: {
-            balance: { increment: credit.amount },
-            totalIn: { increment: credit.amount },
-          },
-        });
-
-        await tx.transaction.create({
-          data: {
-            walletId: wallet.id,
-            userId: credit.userId,
-            type: 'credit',
-            amount: credit.amount,
-            description: `Crédito aprobado: ${credit.concept}`,
-            status: 'completed',
-            relatedCreditId: credit.id,
-          },
-        });
-      }
 
       // DB notification
       await tx.notification.create({
@@ -218,6 +181,7 @@ router.patch('/:id/approve', authenticate, authorize('superadmin'), async (req: 
 
       return credit;
     });
+    if (!result) return res.status(409).json({ error: 'Este crédito ya no está pendiente' });
 
     // Web Push notification
     sendPushToUser(result.userId, {
@@ -239,14 +203,13 @@ router.patch('/:id/reject', authenticate, authorize('superadmin'), async (req: A
     const id = req.params.id as string;
     const { reason } = req.body || {};
 
-    const credit = await prisma.credit.update({
-      where: { id },
-      data: {
-        status: 'rejected',
-        approvedBy: req.user!.userId,
-        approvedAt: new Date(),
-      },
+    // Un crédito ya aprobado (con la plata acreditada) no se puede pasar a rechazado
+    const { count } = await prisma.credit.updateMany({
+      where: { id, status: 'pending' },
+      data: { status: 'rejected', approvedBy: req.user!.userId, approvedAt: new Date() },
     });
+    if (!count) return res.status(409).json({ error: 'Este crédito ya no está pendiente' });
+    const credit = await prisma.credit.findUniqueOrThrow({ where: { id } });
 
     const rejectMsg = reason
       ? `Tu solicitud de crédito por "${credit.concept}" fue rechazada. Motivo: ${reason}`
@@ -317,52 +280,27 @@ router.patch('/:id/cancel', authenticate, async (req: AuthRequest, res) => {
 router.put('/:id', authenticate, async (req: AuthRequest, res) => {
   try {
     const id = req.params.id as string;
-    const { amount, concept, installments, interestRate = 0 } = req.body;
-
     const credit = await prisma.credit.findUnique({ where: { id } });
     if (!credit) return res.status(404).json({ error: 'Crédito no encontrado' });
     if (credit.userId !== req.user!.userId) return res.status(403).json({ error: 'Acceso denegado' });
     if (credit.status !== 'pending') return res.status(400).json({ error: 'Solo se pueden editar créditos pendientes' });
 
-    if (amount <= 0 || installments <= 0) {
-      return res.status(400).json({ error: 'Valores inválidos' });
-    }
-
-    const totalInterest = (amount * interestRate * installments) / 100;
-    const totalToPay = amount + totalInterest;
-    const installmentAmount = totalToPay / installments;
-
-    const paymentSchedule: { installmentNumber: number; dueDate: Date; amount: number; principal: number; interest: number }[] = [];
-    const today = new Date();
-    for (let i = 1; i <= installments; i++) {
-      const dueDate = new Date(today);
-      dueDate.setMonth(dueDate.getMonth() + i);
-      paymentSchedule.push({
-        installmentNumber: i,
-        dueDate,
-        amount: installmentAmount,
-        principal: amount / installments,
-        interest: totalInterest / installments,
-      });
-    }
+    const { plan, error } = await buildCreditPlan(req.body);
+    if (!plan) return res.status(400).json({ error });
 
     const result = await prisma.$transaction(async (tx) => {
+      // Si el admin lo aprobó mientras tanto, ya no se puede cambiar
+      const { count } = await tx.credit.updateMany({ where: { id, status: 'pending' }, data: { updatedAt: new Date() } });
+      if (!count) return null;
       await tx.paymentScheduleItem.deleteMany({ where: { creditId: id } });
       return tx.credit.update({
         where: { id },
-        data: {
-          amount,
-          concept,
-          installments,
-          installmentAmount,
-          totalToPay,
-          interestRate,
-          paymentSchedule: { create: paymentSchedule },
-        },
+        data: plan,
         include: { paymentSchedule: true, documents: true },
       });
     });
 
+    if (!result) return res.status(409).json({ error: 'Esta solicitud ya fue respondida' });
     res.json(result);
   } catch (error) {
     console.error('Edit credit error:', error);
@@ -411,6 +349,8 @@ router.post('/:id/pay', authenticate, async (req: AuthRequest, res) => {
     if (!credit) return res.status(404).json({ error: 'Crédito no encontrado' });
     if (credit.userId !== req.user!.userId) return res.status(403).json({ error: 'Acceso denegado' });
 
+    if (credit.status !== 'active') return res.status(400).json({ error: 'Este crédito no está activo' });
+
     const installment = credit.paymentSchedule.find(p => p.id === installmentId);
     if (!installment) return res.status(404).json({ error: 'Cuota no encontrada' });
     if (installment.status === 'paid') return res.status(400).json({ error: 'Cuota ya pagada' });
@@ -423,21 +363,23 @@ router.post('/:id/pay', authenticate, async (req: AuthRequest, res) => {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      await tx.wallet.update({
-        where: { id: wallet.id },
+      // Marca y descuenta con condición: dos clics seguidos no cobran dos veces ni dejan saldo negativo
+      const marked = await tx.paymentScheduleItem.updateMany({
+        where: { id: installmentId, creditId: id, status: { not: 'paid' } },
+        data: { status: 'paid', paidAt: new Date() },
+      });
+      if (!marked.count) throw new Error('ALREADY_PAID');
+      const charged = await tx.wallet.updateMany({
+        where: { id: wallet.id, balance: { gte: installment.amount } },
         data: {
           balance: { decrement: installment.amount },
           totalOut: { increment: installment.amount },
         },
       });
+      if (!charged.count) throw new Error('INSUFFICIENT_BALANCE');
 
       await tx.creditPayment.create({
         data: { creditId: id, installmentId, amount: installment.amount, paymentMethod },
-      });
-
-      await tx.paymentScheduleItem.update({
-        where: { id: installmentId },
-        data: { status: 'paid', paidAt: new Date() },
       });
 
       const allInstallments = await tx.paymentScheduleItem.findMany({ where: { creditId: id } });
@@ -463,6 +405,9 @@ router.post('/:id/pay', authenticate, async (req: AuthRequest, res) => {
 
     res.json(result);
   } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'ALREADY_PAID') return res.status(400).json({ error: 'Cuota ya pagada' });
+    if (code === 'INSUFFICIENT_BALANCE') return res.status(400).json({ error: 'Saldo insuficiente' });
     console.error('Pay installment error:', error);
     res.status(500).json({ error: 'Error del servidor' });
   }

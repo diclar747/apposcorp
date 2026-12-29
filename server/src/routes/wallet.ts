@@ -728,9 +728,10 @@ router.post('/transfer', authenticate, async (req: AuthRequest, res) => {
 // Request withdrawal
 router.post('/withdraw', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { amount, description } = req.body;
+    const { description, pin } = req.body;
+    const amount = Number(req.body.amount);
 
-    if (amount <= 0 || isNaN(amount)) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: 'Valor inválido' });
     }
 
@@ -741,6 +742,12 @@ router.post('/withdraw', authenticate, async (req: AuthRequest, res) => {
     if (!wallet) {
       return res.status(404).json({ error: 'Billetera no encontrada' });
     }
+
+    // Sacar plata siempre pide el PIN; quien todavía no tiene uno lo crea primero
+    if (!wallet.transactionPin) return res.status(400).json({ error: 'Primero creá tu PIN de transacción' });
+    if (!pin) return res.status(400).json({ error: 'PIN de transacción requerido' });
+    const pinError = await checkPin(req.user!.userId, pin, wallet.transactionPin);
+    if (pinError) return res.status(pinError.status).json({ error: pinError.error });
 
     const result = await prisma.$transaction(async (tx) => {
       // Atomic Balance Check & Deduction

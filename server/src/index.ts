@@ -48,6 +48,7 @@ import { startOfferScheduler } from './services/offerService.js';
 import { backfillProductSlugs, backfillStoreSlugs } from './utils/slug.js';
 import { renderSharePreview } from './services/sharePreview.js';
 import { ensureSchema } from './utils/ensureSchema.js';
+import { ensureCreditSetting } from './services/creditService.js';
 import { ensureTrialSetting, startTrialScheduler } from './services/trialService.js';
 import { ensureAcademySettings, ensureClassroomCodes, startAcademyScheduler } from './services/academyService.js';
 import { startSessionScheduler } from './services/liveService.js';
@@ -482,6 +483,7 @@ ensureSchema()
   // Prueba gratis de tiendas: clave en Configuración y cierre de pruebas vencidas cada hora
   ensureTrialSetting().catch((e) => console.error('[prueba] configuración:', e));
   startTrialScheduler();
+  ensureCreditSetting().catch((e) => console.error('[créditos] configuración:', e));
   // Academia: claves de configuración y vencimiento/recordatorios de membresías cada hora
   ensureAcademySettings().catch((e) => console.error('[academia] configuración:', e));
   // Aulas creadas antes del código para compartir: se les asigna uno

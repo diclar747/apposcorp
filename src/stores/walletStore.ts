@@ -12,7 +12,6 @@ interface WalletState {
   fetchWallet: (userId: string) => Promise<void>;
   fetchTransactions: (walletId: string) => Promise<void>;
   transfer: (fromUserId: string, toUserId: string, amount: number, description?: string, pin?: string) => Promise<boolean>;
-  requestWithdrawal: (userId: string, amount: number) => Promise<boolean>;
   deposit: (userId: string, amount: number, description?: string, receiptUrl?: string) => Promise<boolean>;
   clearError: () => void;
 }
@@ -67,27 +66,6 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       return true;
     } catch (error: any) {
       set({ isLoading: false, error: error.message || 'Error en la transferencia' });
-      return false;
-    }
-  },
-
-  requestWithdrawal: async (userId: string, amount: number) => {
-    set({ isLoading: true, error: null });
-
-    try {
-      await walletApi.withdraw(amount);
-
-      // Refresh wallet and transactions
-      const { fetchWallet, fetchTransactions, wallet } = get();
-      if (wallet) {
-        await fetchWallet(wallet.userId);
-        await fetchTransactions(wallet.id);
-      }
-
-      set({ isLoading: false });
-      return true;
-    } catch (error: any) {
-      set({ isLoading: false, error: error.message || 'Error al solicitar retiro' });
       return false;
     }
   },

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import { PinDialog } from '@/components/client/PinDialog';
 import { toast } from 'sonner';
 
 export default function SellerWithdrawals() {
@@ -18,6 +19,8 @@ export default function SellerWithdrawals() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Diálogo del PIN: 'setup' si todavía no creó uno, null = cerrado
+  const [pinMode, setPinMode] = useState<'setup' | 'verify' | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -39,9 +42,10 @@ export default function SellerWithdrawals() {
     loadData();
   }, [user]);
 
+  // Parse formatted string back to number
+  const numericAmount = parseFloat(amount.replace(/\./g, ''));
+
   const handleWithdrawal = async () => {
-    // Parse formatted string back to number
-    const numericAmount = parseFloat(amount.replace(/\./g, ''));
 
     if (!numericAmount || numericAmount <= 0) {
       toast.error('Ingresa un monto válido');
@@ -59,10 +63,26 @@ export default function SellerWithdrawals() {
     }
 
     setIsSubmitting(true);
+    try {
+      const { hasPin } = await walletApi.getPinStatus();
+      setPinMode(hasPin ? 'verify' : 'setup');
+    } catch (error: any) {
+      toast.error(error.message || 'No se pudo verificar tu PIN. Probá de nuevo.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Devuelve false solo si el PIN no sirvió (el diálogo queda abierto para reintentar)
+  const handlePinSubmit = async (pin: string): Promise<boolean> => {
+    if (!user?.bankData) return false;
+    setIsSubmitting(true);
 
     try {
-      await walletApi.withdraw(numericAmount, 'Retiro de ganancias');
-      
+      if (pinMode === 'setup') await walletApi.setPin(pin);
+      await walletApi.withdraw(numericAmount, 'Retiro de ganancias', pin);
+      setPinMode(null);
+
       // WhatsApp message generation
       // Esta pantalla la usan vendedores y (desde /app/wallet/retirar) clientes y afiliados
       const storeName = user?.sellerProfile?.storeName;
@@ -90,8 +110,12 @@ export default function SellerWithdrawals() {
       const txData = await walletApi.getTransactions({ limit: 50 });
       const withdrawalTxs = (txData || []).filter((t: any) => t.type === 'withdrawal');
       setWithdrawals(withdrawalTxs);
+      return true;
     } catch (error: any) {
+      if (error.message === 'PIN incorrecto') return false;
+      setPinMode(null);
       toast.error(error.message || 'Error al procesar retiro');
+      return true;
     } finally {
       setIsSubmitting(false);
     }
@@ -246,6 +270,14 @@ export default function SellerWithdrawals() {
           </div>
         </CardContent>
       </Card>
+
+      <PinDialog
+        open={pinMode !== null}
+        onClose={() => setPinMode(null)}
+        mode={pinMode ?? 'verify'}
+        onPinSubmit={handlePinSubmit}
+        description={`Ingresá tu PIN para retirar ${formatCurrency(numericAmount || 0)}`}
+      />
     </div>
   );
 }
