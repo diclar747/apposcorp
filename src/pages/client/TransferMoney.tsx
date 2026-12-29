@@ -40,12 +40,6 @@ export default function TransferMoney() {
     const [isProcessing, setIsProcessing] = useState(false);
     const [showPinDialog, setShowPinDialog] = useState(false);
     const [pinMode, setPinMode] = useState<'setup' | 'verify'>('verify');
-    const [hasPin, setHasPin] = useState<boolean | null>(null);
-
-    // Check PIN status on mount
-    useEffect(() => {
-        walletApi.getPinStatus().then((r) => setHasPin(r.hasPin)).catch(() => setHasPin(false));
-    }, []);
 
     // Search logic
     useEffect(() => {
@@ -87,30 +81,28 @@ export default function TransferMoney() {
         setStep('confirm');
     };
 
-    const handleProcessTransfer = () => {
-        if (hasPin === false) {
-            setPinMode('setup');
-        } else {
-            setPinMode('verify');
+    const handleProcessTransfer = async () => {
+        try {
+            const { hasPin } = await walletApi.getPinStatus();
+            setPinMode(hasPin ? 'verify' : 'setup');
+            setShowPinDialog(true);
+        } catch (error: any) {
+            toast.error(error.message || 'No se pudo verificar tu PIN. Probá de nuevo.');
         }
-        setShowPinDialog(true);
     };
 
     const handlePinSubmit = async (pin: string): Promise<boolean> => {
         if (pinMode === 'setup') {
             try {
                 await walletApi.setPin(pin);
-                setHasPin(true);
                 toast.success('PIN configurado correctamente');
-                setPinMode('verify');
-                return true;
             } catch (e: any) {
                 toast.error(e.message || 'Error al configurar PIN');
                 return false;
             }
         }
 
-        // Verify mode — do the actual transfer
+        // El PIN recién creado sirve para esta misma transferencia
         setShowPinDialog(false);
         setIsProcessing(true);
         try {

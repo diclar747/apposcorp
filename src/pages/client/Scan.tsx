@@ -25,12 +25,6 @@ export default function ClientScan() {
   const [amount, setAmount] = useState('');
   const [showPinDialog, setShowPinDialog] = useState(false);
   const [pinMode, setPinMode] = useState<'setup' | 'verify'>('verify');
-  const [hasPin, setHasPin] = useState<boolean | null>(null);
-
-  // Check PIN status on mount
-  useEffect(() => {
-    walletApi.getPinStatus().then((r) => setHasPin(r.hasPin)).catch(() => setHasPin(false));
-  }, []);
 
   // Check for pre-scanned data from QRPayment modal navigation
   useEffect(() => {
@@ -57,37 +51,34 @@ export default function ClientScan() {
     setStep('details');
   };
 
-  const handleConfirmDetails = () => {
+  const handleConfirmDetails = async () => {
     const numAmount = parseFloat(amount);
     if (!numAmount || numAmount <= 0) {
       toast.error('Ingresa un monto válido');
       return;
     }
     // Start PIN flow
-    if (hasPin === false) {
-      setPinMode('setup');
-    } else {
-      setPinMode('verify');
+    try {
+      const { hasPin } = await walletApi.getPinStatus();
+      setPinMode(hasPin ? 'verify' : 'setup');
+      setShowPinDialog(true);
+    } catch (error: any) {
+      toast.error(error.message || 'No se pudo verificar tu PIN. Probá de nuevo.');
     }
-    setShowPinDialog(true);
   };
 
   const handlePinSubmit = async (pin: string): Promise<boolean> => {
     if (pinMode === 'setup') {
       try {
         await walletApi.setPin(pin);
-        setHasPin(true);
         toast.success('PIN configurado correctamente');
-        // After setup, switch to verify mode
-        setPinMode('verify');
-        return true;
       } catch (e: any) {
         toast.error(e.message || 'Error al configurar PIN');
         return false;
       }
     }
 
-    // Verify mode — process the actual payment
+    // El PIN recién creado sirve para este mismo pago
     setShowPinDialog(false);
     return await processPayment(pin);
   };

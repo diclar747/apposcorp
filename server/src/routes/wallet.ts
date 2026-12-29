@@ -16,6 +16,13 @@ const checkPin = async (userId: string, pin: unknown, hash: string): Promise<{ s
   return null;
 };
 
+/** Mandar o sacar plata siempre pide el PIN; quien todavía no tiene uno lo crea primero. */
+const requirePin = async (userId: string, pin: unknown, hash: string | null) => {
+  if (!hash) return { status: 400, error: 'Primero creá tu PIN de transacción' };
+  if (!pin) return { status: 400, error: 'PIN de transacción requerido' };
+  return checkPin(userId, pin, hash);
+};
+
 // Get all transactions (Admin only)
 router.get('/all-transactions', authenticate, authorize('superadmin'), async (req: AuthRequest, res) => {
   try {
@@ -569,9 +576,10 @@ router.post('/pin/change', authenticate, async (req: AuthRequest, res) => {
 // Transfer money to another user
 router.post('/transfer', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { toUserId, amount, description, pin } = req.body;
+    const { toUserId, description, pin } = req.body;
+    const amount = Number(req.body.amount);
 
-    if (amount <= 0 || isNaN(amount)) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: 'Valor inválido' });
     }
 
@@ -584,11 +592,8 @@ router.post('/transfer', authenticate, async (req: AuthRequest, res) => {
       return res.status(404).json({ error: 'Tu billetera no fue encontrada' });
     }
 
-    if (fromWallet.transactionPin) {
-      if (!pin) return res.status(400).json({ error: 'PIN de transacción requerido' });
-      const pinError = await checkPin(req.user!.userId, pin, fromWallet.transactionPin);
-      if (pinError) return res.status(pinError.status).json({ error: pinError.error });
-    }
+    const pinError = await requirePin(req.user!.userId, pin, fromWallet.transactionPin);
+    if (pinError) return res.status(pinError.status).json({ error: pinError.error });
 
     // 2. Check receiver wallet
     const toWallet = await prisma.wallet.findUnique({
@@ -743,10 +748,7 @@ router.post('/withdraw', authenticate, async (req: AuthRequest, res) => {
       return res.status(404).json({ error: 'Billetera no encontrada' });
     }
 
-    // Sacar plata siempre pide el PIN; quien todavía no tiene uno lo crea primero
-    if (!wallet.transactionPin) return res.status(400).json({ error: 'Primero creá tu PIN de transacción' });
-    if (!pin) return res.status(400).json({ error: 'PIN de transacción requerido' });
-    const pinError = await checkPin(req.user!.userId, pin, wallet.transactionPin);
+    const pinError = await requirePin(req.user!.userId, pin, wallet.transactionPin);
     if (pinError) return res.status(pinError.status).json({ error: pinError.error });
 
     const result = await prisma.$transaction(async (tx) => {
