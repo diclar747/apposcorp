@@ -32,6 +32,7 @@ function SecuritySection() {
   const [pinLoading, setPinLoading] = useState(true);
   const [pinForm, setPinForm] = useState({ currentPin: '', newPin: '', confirmPin: '' });
   const [showPinForm, setShowPinForm] = useState(false);
+  const [forgotPin, setForgotPin] = useState(false);
   const [pinSaving, setPinSaving] = useState(false);
 
   useEffect(() => {
@@ -226,19 +227,24 @@ function SecuritySection() {
             )}
           </div>
 
-          {showPinForm && hasPin && (
+          {showPinForm && hasPin && !forgotPin && (
             <PinManagementDialog
               isOpen={showPinForm}
               onClose={() => setShowPinForm(false)}
               onSuccess={() => setShowPinForm(false)}
+              onForgot={() => setForgotPin(true)}
             />
           )}
           <PinDialog
-            open={showPinForm && !hasPin}
-            onClose={() => setShowPinForm(false)}
-            mode="setup"
+            open={showPinForm && (!hasPin || forgotPin)}
+            onClose={() => {
+              setForgotPin(false);
+              setShowPinForm(false);
+            }}
+            mode={forgotPin ? 'reset' : 'setup'}
             onPinSubmit={async () => {
               setHasPin(true);
+              setForgotPin(false);
               setShowPinForm(false);
               return true;
             }}
@@ -305,7 +311,7 @@ function PinInput({ value, onChange, length = 4, disabled = false }: { value: st
   );
 }
 
-function PinManagementDialog({ isOpen, onClose, onSuccess }: { isOpen: boolean, onClose: () => void, onSuccess: () => void }) {
+function PinManagementDialog({ isOpen, onClose, onSuccess, onForgot }: { isOpen: boolean, onClose: () => void, onSuccess: () => void, onForgot: () => void }) {
   const [step, setStep] = useState<'current' | 'new' | 'confirm'>('current');
   const [pins, setPins] = useState({ current: '', new: '', confirm: '' });
   const [loading, setLoading] = useState(false);
@@ -391,6 +397,11 @@ function PinManagementDialog({ isOpen, onClose, onSuccess }: { isOpen: boolean, 
             >
               {loading ? 'Procesando...' : step === 'confirm' ? 'FINALIZAR' : 'CONTINUAR'}
             </Button>
+            {step === 'current' && (
+              <Button variant="link" className="font-bold text-blue-600 dark:text-blue-400" disabled={loading} onClick={onForgot}>
+                Olvidé mi PIN
+              </Button>
+            )}
             {step === 'confirm' && (
               <Button variant="ghost" className="font-bold text-gray-400" onClick={() => setStep('new')}>
                 Volver a empezar

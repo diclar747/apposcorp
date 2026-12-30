@@ -16,8 +16,11 @@ import { walletApi } from '@/lib/api';
 interface PinDialogProps {
   open: boolean;
   onClose: () => void;
-  /** setup: el diálogo crea el PIN (con el código del email) y después llama a onPinSubmit con ese PIN. */
-  mode: 'setup' | 'verify';
+  /**
+   * setup y reset: el diálogo crea o reemplaza el PIN (con el código del email) y después llama a
+   * onPinSubmit con el PIN nuevo. verify ofrece "Olvidé mi PIN", que pasa a reset sin cerrar el diálogo.
+   */
+  mode: 'setup' | 'verify' | 'reset';
   onPinSubmit: (pin: string) => Promise<boolean>;
   title?: string;
   description?: string;
@@ -30,9 +33,12 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
   const [code, setCode] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [resendIn, setResendIn] = useState(0);
-  const codeInput = useRef<HTMLInputElement>(null);
+  const [forgot, setForgot] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const isReset = mode === 'reset' || forgot;
+  const isVerify = mode === 'verify' && !forgot;
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -43,6 +49,7 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
       setCode('');
       setSentTo('');
       setResendIn(0);
+      setForgot(false);
       setError('');
       setLoading(false);
     }
@@ -56,15 +63,15 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
 
   // El campo está bloqueado mientras se envía o se verifica: al liberarse, el cursor vuelve ahí
   useEffect(() => {
-    if (step === 'code' && sentTo && !loading) codeInput.current?.focus();
-  }, [step, sentTo, loading]);
+    if (!loading && (step !== 'code' || sentTo)) input.current?.focus();
+  }, [step, sentTo, loading, forgot]);
 
   const sendCode = async () => {
     setLoading(true);
     setError('');
     setCode('');
     try {
-      const { email, resendIn: wait } = await walletApi.sendPinCode();
+      const { email, resendIn: wait } = await walletApi.sendPinCode(isReset);
       setSentTo(email);
       setResendIn(wait);
     } catch (e) {
@@ -78,20 +85,20 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
     setLoading(true);
     setError('');
     try {
-      await walletApi.setPin(confirmPin, value);
+      await walletApi.setPin(confirmPin, value, isReset);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al crear el PIN');
+      setError(e instanceof Error ? e.message : 'Error al guardar el PIN');
       setCode('');
       setLoading(false);
       return;
     }
-    toast.success('PIN creado correctamente');
+    toast.success(isReset ? 'PIN restablecido correctamente' : 'PIN creado correctamente');
     if (!(await onPinSubmit(confirmPin))) onClose();
     setLoading(false);
   };
 
   const handleComplete = async (value: string) => {
-    if (mode === 'verify') {
+    if (isVerify) {
       setLoading(true);
       setError('');
       const result = await onPinSubmit(value);
@@ -100,7 +107,7 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
         setError('PIN incorrecto. Intenta de nuevo.');
         setPin('');
       }
-    } else if (mode === 'setup') {
+    } else {
       if (step === 'enter') {
         setConfirmPin(value);
         setStep('confirm');
@@ -123,22 +130,24 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
 
   const getTitle = () => {
     if (title) return title;
-    if (mode === 'setup') {
-      return step === 'enter' ? 'Crear PIN de Transacción' : step === 'confirm' ? 'Confirmar PIN' : 'Revisá tu email';
+    if (!isVerify) {
+      return step === 'enter' ? (isReset ? 'Nuevo PIN' : 'Crear PIN de Transacción') : step === 'confirm' ? 'Confirmar PIN' : 'Revisá tu email';
     }
     return 'Ingresa tu PIN';
   };
 
   const getDescription = () => {
-    if (description && mode === 'verify') return description;
-    if (mode === 'setup') {
+    if (description && isVerify) return description;
+    if (!isVerify) {
       if (step === 'code') {
         return sentTo
           ? `Ingresá el código de 6 dígitos que enviamos a ${sentTo}. Si no lo ves, mirá en spam.`
           : 'Te enviamos un código por email para confirmar que sos vos';
       }
       return step === 'enter'
-        ? 'Crea un PIN de 4 dígitos para proteger tus pagos'
+        ? isReset
+          ? 'Elegí un PIN nuevo de 4 dígitos. Después te enviamos un código por email para confirmarlo.'
+          : 'Crea un PIN de 4 dígitos para proteger tus pagos'
         : 'Ingresa el mismo PIN para confirmar';
     }
     return 'Ingresa tu PIN de 4 dígitos para confirmar';
@@ -155,9 +164,9 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
             className="relative mb-2"
           >
             <div className="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center border border-blue-500/20 shadow-lg">
-              {mode === 'setup' && step === 'code' ? (
+              {step === 'code' ? (
                 <Mail className="w-8 h-8 text-blue-500" />
-              ) : mode === 'setup' ? (
+              ) : !isVerify ? (
                 <Shield className="w-8 h-8 text-blue-500" />
               ) : (
                 <Lock className="w-8 h-8 text-blue-500" />
@@ -174,7 +183,7 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
 
         <div className="flex flex-col items-center space-y-5 py-4">
           {/* Step indicator for setup */}
-          {mode === 'setup' && (
+          {!isVerify && (
             <div className="flex gap-2">
               {['enter', 'confirm', 'code'].map((s, i, all) => (
                 <div key={s} className="flex items-center gap-2">
@@ -195,7 +204,7 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
               }}
               onComplete={handleCode}
               disabled={loading || !sentTo}
-              ref={codeInput}
+              ref={input}
               aria-label="Código de 6 dígitos"
             >
               <InputOTPGroup className="gap-1.5">
@@ -215,6 +224,8 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
               }}
               onComplete={handleComplete}
               disabled={loading}
+              ref={input}
+              aria-label="PIN de 4 dígitos"
             >
               <InputOTPGroup className="gap-3">
                 <InputOTPSlot index={0} className="w-16 h-16 text-2xl font-black rounded-2xl border-white/10 bg-white/5" />
@@ -238,6 +249,20 @@ export function PinDialog({ open, onClose, mode, onPinSubmit, title, description
 
           {loading && (
             <p className="text-[10px] text-blue-500 font-black uppercase tracking-[0.2em] animate-pulse">{step === 'code' && !sentTo ? 'Enviando código...' : 'Verificando...'}</p>
+          )}
+
+          {isVerify && !loading && (
+            <Button
+              variant="link"
+              onClick={() => {
+                setForgot(true);
+                setPin('');
+                setError('');
+              }}
+              className="h-auto p-0 text-xs font-bold text-blue-500"
+            >
+              Olvidé mi PIN
+            </Button>
           )}
 
           {step === 'code' && !loading && (

@@ -7,10 +7,12 @@ import { sendPinCode, redeemPinCode } from '../services/pinCodeService.js';
 
 const router = Router();
 
+const pinAttempts = (userId: string) => `pin:${userId}`;
+
 /** Compara el PIN con tope de 5 errores cada 15 minutos por usuario (son solo 10.000 combinaciones). */
 const checkPin = async (userId: string, pin: unknown, hash: string): Promise<{ status: number; error: string } | null> => {
-  const key = `pin:${userId}`;
-  if (!allowAttempt(key, 5)) return { status: 429, error: 'Demasiados intentos con el PIN. Esperá 15 minutos.' };
+  const key = pinAttempts(userId);
+  if (!allowAttempt(key, 5)) return { status: 429, error: 'Demasiados intentos con el PIN. Esperá 15 minutos o tocá "Olvidé mi PIN".' };
   const bcrypt = await import('bcryptjs');
   if (!(await bcrypt.compare(String(pin), hash))) return { status: 400, error: 'PIN incorrecto' };
   clearAttempts(key);
@@ -489,7 +491,7 @@ router.get('/pin-status', authenticate, async (req: AuthRequest, res) => {
   }
 });
 
-// Manda por email el código que hace falta para crear el PIN
+// Manda por email el código que hace falta para crear el PIN o, con `reset`, para reemplazar uno olvidado
 router.post('/pin/code', authenticate, async (req: AuthRequest, res) => {
   try {
     const wallet = await prisma.wallet.findUnique({
@@ -497,9 +499,9 @@ router.post('/pin/code', authenticate, async (req: AuthRequest, res) => {
       select: { transactionPin: true, user: { select: { id: true, email: true, firstName: true } } },
     });
     if (!wallet) return res.status(404).json({ error: 'Billetera no encontrada' });
-    if (wallet.transactionPin) return res.status(400).json({ error: 'Ya tienes un PIN configurado' });
+    if (wallet.transactionPin && req.body?.reset !== true) return res.status(400).json({ error: 'Ya tienes un PIN configurado' });
 
-    const result = await sendPinCode(wallet.user);
+    const result = await sendPinCode(wallet.user, !!wallet.transactionPin);
     if ('error' in result) return res.status(result.status).json({ error: result.error });
     res.json(result);
   } catch (error) {
@@ -508,10 +510,10 @@ router.post('/pin/code', authenticate, async (req: AuthRequest, res) => {
   }
 });
 
-// Set transaction PIN (first time): exige el código enviado al email de la cuenta
+// Crea el PIN o, con `reset`, reemplaza uno olvidado. Siempre exige el código enviado al email de la cuenta
 router.post('/pin/set', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { pin, code } = req.body;
+    const { pin, code, reset } = req.body;
     if (!pin || !/^\d{4}$/.test(pin)) {
       return res.status(400).json({ error: 'El PIN debe ser de 4 dígitos' });
     }
@@ -520,7 +522,7 @@ router.post('/pin/set', authenticate, async (req: AuthRequest, res) => {
       where: { userId: req.user!.userId },
     });
     if (!wallet) return res.status(404).json({ error: 'Billetera no encontrada' });
-    if (wallet.transactionPin) {
+    if (wallet.transactionPin && reset !== true) {
       return res.status(400).json({ error: 'Ya tienes un PIN configurado' });
     }
 
@@ -534,6 +536,9 @@ router.post('/pin/set', authenticate, async (req: AuthRequest, res) => {
       where: { id: wallet.id },
       data: { transactionPin: hashedPin },
     });
+
+    // Quien se bloqueó probando el PIN viejo puede usar el nuevo enseguida
+    clearAttempts(pinAttempts(req.user!.userId));
 
     res.json({ message: 'PIN configurado correctamente' });
   } catch (error) {
