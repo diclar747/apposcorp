@@ -68,17 +68,6 @@ export default function ClientScan() {
   };
 
   const handlePinSubmit = async (pin: string): Promise<boolean> => {
-    if (pinMode === 'setup') {
-      try {
-        await walletApi.setPin(pin);
-        toast.success('PIN configurado correctamente');
-      } catch (e: any) {
-        toast.error(e.message || 'Error al configurar PIN');
-        return false;
-      }
-    }
-
-    // El PIN recién creado sirve para este mismo pago
     setShowPinDialog(false);
     return await processPayment(pin);
   };

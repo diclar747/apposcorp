@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma.js';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.js';
 import { sendPushToUser } from '../services/pushService.js';
 import { allowAttempt, clearAttempts } from '../utils/attempts.js';
+import { sendPinCode, redeemPinCode } from '../services/pinCodeService.js';
 
 const router = Router();
 
@@ -488,10 +489,29 @@ router.get('/pin-status', authenticate, async (req: AuthRequest, res) => {
   }
 });
 
-// Set transaction PIN (first time)
+// Manda por email el código que hace falta para crear el PIN
+router.post('/pin/code', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const wallet = await prisma.wallet.findUnique({
+      where: { userId: req.user!.userId },
+      select: { transactionPin: true, user: { select: { id: true, email: true, firstName: true } } },
+    });
+    if (!wallet) return res.status(404).json({ error: 'Billetera no encontrada' });
+    if (wallet.transactionPin) return res.status(400).json({ error: 'Ya tienes un PIN configurado' });
+
+    const result = await sendPinCode(wallet.user);
+    if ('error' in result) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  } catch (error) {
+    console.error('Pin code error:', error);
+    res.status(500).json({ error: 'Error del servidor' });
+  }
+});
+
+// Set transaction PIN (first time): exige el código enviado al email de la cuenta
 router.post('/pin/set', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { pin } = req.body;
+    const { pin, code } = req.body;
     if (!pin || !/^\d{4}$/.test(pin)) {
       return res.status(400).json({ error: 'El PIN debe ser de 4 dígitos' });
     }
@@ -503,6 +523,9 @@ router.post('/pin/set', authenticate, async (req: AuthRequest, res) => {
     if (wallet.transactionPin) {
       return res.status(400).json({ error: 'Ya tienes un PIN configurado' });
     }
+
+    const codeError = redeemPinCode(req.user!.userId, code);
+    if (codeError) return res.status(codeError.status).json({ error: codeError.error });
 
     const bcrypt = await import('bcryptjs');
     const hashedPin = await bcrypt.hash(pin, 10);
@@ -553,11 +576,11 @@ router.post('/pin/change', authenticate, async (req: AuthRequest, res) => {
     });
     if (!wallet) return res.status(404).json({ error: 'Billetera no encontrada' });
 
-    if (wallet.transactionPin) {
-      if (!currentPin) return res.status(400).json({ error: 'PIN actual requerido' });
-      const pinError = await checkPin(req.user!.userId, currentPin, wallet.transactionPin);
-      if (pinError) return res.status(pinError.status).json({ error: pinError.status === 400 ? 'PIN actual incorrecto' : pinError.error });
-    }
+    // Sin PIN no hay nada que cambiar: crearlo pasa por /pin/set, que pide el código del email
+    if (!wallet.transactionPin) return res.status(400).json({ error: 'Primero creá tu PIN de transacción' });
+    if (!currentPin) return res.status(400).json({ error: 'PIN actual requerido' });
+    const pinError = await checkPin(req.user!.userId, currentPin, wallet.transactionPin);
+    if (pinError) return res.status(pinError.status).json({ error: pinError.status === 400 ? 'PIN actual incorrecto' : pinError.error });
 
     const bcrypt = await import('bcryptjs');
     const hashedPin = await bcrypt.hash(newPin, 10);

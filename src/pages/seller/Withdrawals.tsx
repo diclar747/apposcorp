@@ -79,7 +79,6 @@ export default function SellerWithdrawals() {
     setIsSubmitting(true);
 
     try {
-      if (pinMode === 'setup') await walletApi.setPin(pin);
       await walletApi.withdraw(numericAmount, 'Retiro de ganancias', pin);
       setPinMode(null);
 

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useThemeStore } from '@/stores/themeStore';
 import { Card, CardContent } from '@/components/ui/card';
+import { PinDialog } from '@/components/client/PinDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -225,17 +226,23 @@ function SecuritySection() {
             )}
           </div>
 
-          {showPinForm && (
-            <PinManagementDialog 
-              isOpen={showPinForm} 
-              onClose={() => setShowPinForm(false)} 
-              hasPin={hasPin}
-              onSuccess={() => {
-                setHasPin(true);
-                setShowPinForm(false);
-              }}
+          {showPinForm && hasPin && (
+            <PinManagementDialog
+              isOpen={showPinForm}
+              onClose={() => setShowPinForm(false)}
+              onSuccess={() => setShowPinForm(false)}
             />
           )}
+          <PinDialog
+            open={showPinForm && !hasPin}
+            onClose={() => setShowPinForm(false)}
+            mode="setup"
+            onPinSubmit={async () => {
+              setHasPin(true);
+              setShowPinForm(false);
+              return true;
+            }}
+          />
         </CardContent>
       </Card>
     </div>
@@ -298,8 +305,8 @@ function PinInput({ value, onChange, length = 4, disabled = false }: { value: st
   );
 }
 
-function PinManagementDialog({ isOpen, onClose, hasPin, onSuccess }: { isOpen: boolean, onClose: () => void, hasPin: boolean, onSuccess: () => void }) {
-  const [step, setStep] = useState<'current' | 'new' | 'confirm'>(hasPin ? 'current' : 'new');
+function PinManagementDialog({ isOpen, onClose, onSuccess }: { isOpen: boolean, onClose: () => void, onSuccess: () => void }) {
+  const [step, setStep] = useState<'current' | 'new' | 'confirm'>('current');
   const [pins, setPins] = useState({ current: '', new: '', confirm: '' });
   const [loading, setLoading] = useState(false);
 
@@ -338,13 +345,8 @@ function PinManagementDialog({ isOpen, onClose, hasPin, onSuccess }: { isOpen: b
 
       setLoading(true);
       try {
-        if (hasPin) {
-          await walletApi.changePin(pins.current, pins.new);
-          toast.success('PIN actualizado correctamente');
-        } else {
-          await walletApi.setPin(pins.new);
-          toast.success('PIN configurado correctamente');
-        }
+        await walletApi.changePin(pins.current, pins.new);
+        toast.success('PIN actualizado correctamente');
         onSuccess();
       } catch (err: any) {
         toast.error(err.message || 'Error al procesar PIN');
@@ -366,7 +368,7 @@ function PinManagementDialog({ isOpen, onClose, hasPin, onSuccess }: { isOpen: b
           
           <div className="space-y-2">
             <h3 className="text-2xl font-black tracking-tight">
-              {step === 'current' ? 'Verificar PIN' : step === 'new' ? (hasPin ? 'Nuevo PIN' : 'Configurar PIN') : 'Confirmar PIN'}
+              {step === 'current' ? 'Verificar PIN' : step === 'new' ? 'Nuevo PIN' : 'Confirmar PIN'}
             </h3>
             <p className="text-sm text-muted-foreground">
               {step === 'current' ? 'Por favor ingresa tu PIN de seguridad actual' : step === 'new' ? 'Ingresa los 4 dígitos para tu PIN de transacción' : 'Vuelve a ingresar el PIN para confirmar'}

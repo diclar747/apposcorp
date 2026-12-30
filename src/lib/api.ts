@@ -297,10 +297,13 @@ export const walletApi = {
   rejectDeposit: (id: string) =>
     fetchWithAuth(`/wallet/reject-deposit/${id}`, { method: 'POST' }),
   getPinStatus: () => fetchWithAuth('/wallet/pin-status'),
-  setPin: (pin: string) =>
+  // Manda al email de la cuenta el código que hace falta para crear el PIN
+  sendPinCode: (): Promise<{ email: string; resendIn: number }> =>
+    fetchWithAuth('/wallet/pin/code', { method: 'POST' }),
+  setPin: (pin: string, code: string) =>
     fetchWithAuth('/wallet/pin/set', {
       method: 'POST',
-      body: JSON.stringify({ pin }),
+      body: JSON.stringify({ pin, code }),
     }),
   verifyPin: (pin: string) =>
     fetchWithAuth('/wallet/pin/verify', {
